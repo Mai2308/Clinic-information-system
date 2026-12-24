@@ -4,3 +4,4 @@ jinja2
 python-dotenv
 mysql-connector-python
 pydantic
+itsdangerous

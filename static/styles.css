@@ -130,6 +130,11 @@ button { cursor: pointer; }
   box-shadow: var(--shadow-sm);
 }
 .docs-link:hover { border-color: #99f6e4; color: var(--teal-dark); }
+.account-menu { display: flex; align-items: center; gap: 10px; }
+.account-name { display: grid; color: var(--ink); font-size: 10px; font-weight: 700; line-height: 1.25; }
+.account-name small { margin-top: 3px; color: var(--muted); font-size: 9px; font-weight: 550; }
+.account-action { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--teal-dark); font-size: 10px; font-weight: 700; white-space: nowrap; }
+.account-action:hover { border-color: #99f6e4; background: #f0fdfa; }
 
 .main-shell { width: min(1120px, calc(100% - 48px)); min-height: calc(100vh - 150px); margin: 0 auto; padding: 42px 0 72px; }
 .site-footer { border-top: 1px solid var(--line); background: #fff; }
@@ -399,11 +404,32 @@ tbody tr:hover { background: #f8fbfb; }
 .raw-json-hint { color: var(--muted); font-size: 10px; font-weight: 500; }
 .raw-json pre { max-height: 420px; overflow: auto; margin: 0; padding: 18px; border-top: 1px solid var(--line); background: #0f172a; color: #d1fae5; font: 11px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
+.auth-layout { display: grid; max-width: 760px; margin: 30px auto; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.auth-intro { grid-column: 1 / -1; padding: 12px 2px 6px; }
+.auth-intro h1 { margin: 8px 0 6px; color: var(--ink); font-size: 34px; letter-spacing: -.045em; }
+.auth-intro p { max-width: 560px; margin: 0; color: var(--muted); font-size: 13px; }
+.auth-card, .demo-credentials { padding: 22px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow-sm); }
+.auth-card .form-section-heading { margin: 0 0 16px; }
+.auth-card .alert { margin: 0; }
+.auth-card .workflow-form { gap: 14px; }
+.auth-card .button { width: 100%; justify-content: center; }
+.demo-credentials { background: #f0fdfa; }
+.demo-credentials h2 { margin: 5px 0 12px; color: var(--ink); font-size: 17px; }
+.demo-credentials p { color: var(--text); font-size: 11px; }
+.demo-credentials code { padding: 2px 5px; border-radius: 5px; background: #fff; color: var(--teal-dark); font-size: 10px; }
+.demo-password { display: flex; align-items: center; gap: 8px; }
+.demo-credentials ul { display: grid; gap: 7px; margin: 12px 0; padding-left: 18px; color: var(--ink); font-size: 11px; }
+.demo-credentials li span, .demo-credentials small { color: var(--muted); }
+.demo-credentials small { font-size: 9px; }
+
 .workflow-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
 .workflow-heading h1 { margin: 7px 0 5px; color: var(--ink); font-size: 34px; font-weight: 700; letter-spacing: -.045em; line-height: 1.15; }
 .workflow-heading p { margin: 0; color: var(--muted); font-size: 13px; }
 .text-link { display: inline-flex; align-items: center; gap: 7px; color: var(--teal-dark); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .text-link:hover { color: var(--teal); }
+.patient-booking-card { margin-top: 22px; }
+.portal-actions { display: flex; min-width: 120px; flex-wrap: wrap; gap: 6px; }
+.portal-action-button { min-height: 32px; padding: 6px 9px; font-size: 10px; }
 .workflow-form { display: grid; gap: 14px; }
 .form-card { padding: 22px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow-sm); }
 .form-section-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
@@ -479,6 +505,7 @@ tbody tr:hover { background: #f8fbfb; }
   .brand-copy span { font-size: 10px; }
   .nav-link { padding: 8px 9px; font-size: 10px; }
   .docs-link { min-height: 36px; padding: 7px 10px; font-size: 10px; }
+  .account-name { display: none; }
   .hero { padding: 29px 21px 18px; border-radius: 19px; }
   .hero-description { font-size: 13px; }
   .section-block { margin-top: 34px; }
@@ -502,6 +529,9 @@ tbody tr:hover { background: #f8fbfb; }
 }
 
 @media (max-width: 520px) {
+  .auth-layout { margin: 10px auto; grid-template-columns: 1fr; }
+  .auth-intro { grid-column: auto; }
+  .auth-card, .demo-credentials { padding: 17px; }
   .form-card { padding: 17px; }
   .form-grid, .form-grid--four { grid-template-columns: 1fr; gap: 13px; }
   .form-field--full { grid-column: auto; }

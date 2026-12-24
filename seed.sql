@@ -9,9 +9,11 @@ INSERT INTO DEPARTMENT_LOCATION (department_id, code, building, floor_wing) VALU
     (2, 'IM-2A', 'North Pavilion', 'Second floor, East wing');
 
 INSERT INTO USER_ACCOUNT (user_id, username, password_hash, email, role, full_name) VALUES
-    (1, 'admin.demo', 'DEMO_HASH_REPLACE_BEFORE_REAL_USE', 'admin@example.test', 'ADMIN', 'Demo Administrator'),
-    (2, 'staff.demo', 'DEMO_HASH_REPLACE_BEFORE_REAL_USE', 'staff@example.test', 'STAFF', 'Jordan Lee'),
-    (3, 'patient.demo', 'DEMO_HASH_REPLACE_BEFORE_REAL_USE', 'patient@example.test', 'PATIENT', 'Alex Morgan');
+    (1, 'admin.demo', 'pbkdf2_sha256$260000$a7c19d4e2b6f8031d5e9a42c71f6083b$6339a4cf9eead6a4eb9a962a49c3adb837ba8539ed51b8374e3c503f39b20b8c', 'admin@example.test', 'ADMIN', 'Demo Administrator'),
+    (2, 'staff.demo', 'pbkdf2_sha256$260000$b8d20e5f3c7a9142e6fab53d8207194c$4afda0b66a43c4630f7fc413b75ec9054ea15f1afb3d59a9e6157f98a0c4519d', 'staff@example.test', 'STAFF', 'Jordan Lee'),
+    (3, 'patient.demo', 'pbkdf2_sha256$260000$c9e31f604d8ba253f70bc64e93182a5d$c386e99d15a4c84bd3845f98b9a20abd71e552c59b49287b63ce00ab07bcce73', 'patient@example.test', 'PATIENT', 'Alex Morgan'),
+    (4, 'doctor.demo', 'pbkdf2_sha256$260000$daf420715e9cb364081cd75fa4293b6e$bff2c0b3de7df1b32cbe2439269e1e94d853d93533caa37e860c5a5b51809441', 'doctor@example.test', 'DOCTOR', 'Dr. Maya Chen')
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash);
 
 INSERT INTO DOCTOR
     (doctor_id, ssn, name, birth_date, sex, phone, specialty, degree, license_no, contract_hours, department_id, work_start_date)

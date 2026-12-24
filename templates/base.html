@@ -22,16 +22,34 @@
       <nav class="main-nav" aria-label="Primary navigation">
         <a class="nav-link{% if request.url.path == '/' %} is-active{% endif %}"
            href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Home</a>
+        {% if current_user and current_user.role in ['ADMIN', 'STAFF', 'DOCTOR'] %}
         <a class="nav-link{% if request.url.path == '/reports' %} is-active{% endif %}"
            href="/reports" {% if request.url.path == '/reports' %}aria-current="page"{% endif %}>Reports</a>
+        {% endif %}
+        {% if current_user and current_user.role in ['ADMIN', 'STAFF'] %}
         <a class="nav-link{% if request.url.path == '/patients/new' %} is-active{% endif %}"
            href="/patients/new" {% if request.url.path == '/patients/new' %}aria-current="page"{% endif %}>Patient intake</a>
+        {% endif %}
+        {% if current_user and current_user.role == 'PATIENT' %}
+        <a class="nav-link{% if request.url.path == '/patient' %} is-active{% endif %}"
+           href="/patient" {% if request.url.path == '/patient' %}aria-current="page"{% endif %}>Patient portal</a>
+        {% endif %}
+        {% if current_user and current_user.role in ['ADMIN', 'DOCTOR'] %}
         <a class="nav-link{% if request.url.path == '/reservations' %} is-active{% endif %}"
            href="/reservations" {% if request.url.path == '/reservations' %}aria-current="page"{% endif %}>Rooms</a>
         <a class="nav-link{% if request.url.path == '/prescriptions/new' %} is-active{% endif %}"
            href="/prescriptions/new" {% if request.url.path == '/prescriptions/new' %}aria-current="page"{% endif %}>Prescriptions</a>
+        {% endif %}
       </nav>
       <a class="docs-link" href="/docs"><span aria-hidden="true">↗</span> API Docs</a>
+      {% if current_user %}
+      <div class="account-menu">
+        <span class="account-name">{{ current_user.full_name }}<small>{{ current_user.role|title }}</small></span>
+        <a class="account-action" href="/logout">Sign out</a>
+      </div>
+      {% else %}
+      <a class="account-action" href="/login">Sign in</a>
+      {% endif %}
     </div>
   </header>
   <main id="main-content" class="main-shell">

@@ -1,6 +1,18 @@
 """Parameterized application operations and reporting queries."""
 
-from db import fetch_all, transaction
+from decimal import Decimal
+
+from db import fetch_all, fetch_one, transaction
+
+
+def user_for_login(identifier):
+    return fetch_one(
+        """SELECT user_id, username, password_hash, role, full_name
+           FROM USER_ACCOUNT
+           WHERE username = %s OR email = %s
+           LIMIT 1""",
+        (identifier, identifier),
+    )
 
 
 def create_patient(data):
@@ -43,40 +55,173 @@ def create_patient(data):
         return {"patient_no": patient_no, "admission_id": admission_id}
 
 
-def book_appointment(data):
-    with transaction() as cursor:
+def _insert_appointment(
+    cursor,
+    doctor_id,
+    patient_no,
+    scheduled_at,
+    fee,
+    reason,
+    hours_per_week,
+    patient_user_id=None,
+    preserve_treatment_hours=False,
+):
+    cursor.execute(
+        "SELECT doctor_id FROM DOCTOR WHERE doctor_id = %s FOR UPDATE",
+        (doctor_id,),
+    )
+    if cursor.fetchone() is None:
+        raise LookupError("Doctor not found.")
+    if patient_user_id is None:
         cursor.execute(
-            "SELECT doctor_id FROM DOCTOR WHERE doctor_id = %s FOR UPDATE",
-            (data.doctor_id,),
+            "SELECT patient_no FROM PATIENT WHERE patient_no = %s FOR UPDATE",
+            (patient_no,),
         )
-        if cursor.fetchone() is None:
-            raise LookupError("Doctor not found.")
-        cursor.execute("SELECT patient_no FROM PATIENT WHERE patient_no = %s", (data.patient_no,))
-        if cursor.fetchone() is None:
+    else:
+        cursor.execute(
+            """SELECT patient_no FROM PATIENT
+               WHERE patient_no = %s AND user_id = %s FOR UPDATE""",
+            (patient_no, patient_user_id),
+        )
+    if cursor.fetchone() is None:
+        if patient_user_id is None:
             raise LookupError("Patient not found.")
+        raise LookupError("No patient record is linked to this account.")
+    cursor.execute(
+        """SELECT appointment_id FROM APPOINTMENT
+           WHERE doctor_id = %s AND status <> 'CANCELLED'
+             AND scheduled_at < DATE_ADD(%s, INTERVAL 30 MINUTE)
+             AND scheduled_at > DATE_SUB(%s, INTERVAL 30 MINUTE)
+           LIMIT 1 FOR UPDATE""",
+        (doctor_id, scheduled_at, scheduled_at),
+    )
+    if cursor.fetchone():
+        raise TimeoutError("Doctor already has an appointment in this 30-minute slot.")
+    cursor.execute(
+        """INSERT INTO APPOINTMENT (scheduled_at, fee, reason, status, doctor_id, patient_no)
+           VALUES (%s, %s, %s, 'PENDING', %s, %s)""",
+        (scheduled_at, fee, reason, doctor_id, patient_no),
+    )
+    appointment_id = cursor.lastrowid
+    if preserve_treatment_hours:
         cursor.execute(
-            """SELECT appointment_id FROM APPOINTMENT
-               WHERE doctor_id = %s AND status <> 'CANCELLED'
-                 AND scheduled_at < DATE_ADD(%s, INTERVAL 30 MINUTE)
-                 AND scheduled_at > DATE_SUB(%s, INTERVAL 30 MINUTE)
-               LIMIT 1 FOR UPDATE""",
-            (data.doctor_id, data.scheduled_at, data.scheduled_at),
+            """INSERT INTO TREATS (doctor_id, patient_no, hours_per_week)
+               VALUES (%s, %s, 0)
+               ON DUPLICATE KEY UPDATE patient_no = VALUES(patient_no)""",
+            (doctor_id, patient_no),
         )
-        if cursor.fetchone():
-            raise TimeoutError("Doctor already has an appointment in this 30-minute slot.")
-        cursor.execute(
-            """INSERT INTO APPOINTMENT (scheduled_at, fee, reason, status, doctor_id, patient_no)
-               VALUES (%s, %s, %s, 'PENDING', %s, %s)""",
-            (data.scheduled_at, data.fee, data.reason, data.doctor_id, data.patient_no),
-        )
-        appointment_id = cursor.lastrowid
+    else:
         cursor.execute(
             """INSERT INTO TREATS (doctor_id, patient_no, hours_per_week)
                VALUES (%s, %s, %s)
                ON DUPLICATE KEY UPDATE hours_per_week = VALUES(hours_per_week)""",
-            (data.doctor_id, data.patient_no, data.hours_per_week),
+            (doctor_id, patient_no, hours_per_week),
+        )
+    return appointment_id
+
+
+def book_appointment(data):
+    with transaction() as cursor:
+        appointment_id = _insert_appointment(
+            cursor,
+            data.doctor_id,
+            data.patient_no,
+            data.scheduled_at,
+            data.fee,
+            data.reason,
+            data.hours_per_week,
         )
         return {"appointment_id": appointment_id}
+
+
+PATIENT_DEMO_APPOINTMENT_FEE = Decimal("75.00")
+
+
+def book_patient_appointment(user_id, data):
+    with transaction() as cursor:
+        cursor.execute(
+            "SELECT patient_no FROM PATIENT WHERE user_id = %s",
+            (user_id,),
+        )
+        patient = cursor.fetchone()
+        if patient is None:
+            raise LookupError("No patient record is linked to this account.")
+        appointment_id = _insert_appointment(
+            cursor,
+            data.doctor_id,
+            patient["patient_no"],
+            data.scheduled_at,
+            PATIENT_DEMO_APPOINTMENT_FEE,
+            data.reason,
+            Decimal("0"),
+            patient_user_id=user_id,
+            preserve_treatment_hours=True,
+        )
+        return {
+            "appointment_id": appointment_id,
+            "fee": PATIENT_DEMO_APPOINTMENT_FEE,
+        }
+
+
+def patient_portal(user_id):
+    patient = fetch_one(
+        """SELECT p.patient_no, p.name, p.current_status,
+                  d.department_id, d.name AS department_name
+           FROM PATIENT p
+           JOIN DEPARTMENT d ON d.department_id = p.department_id
+           WHERE p.user_id = %s""",
+        (user_id,),
+    )
+    if patient is None:
+        raise LookupError("No patient record is linked to this account.")
+
+    doctors = fetch_all(
+        """SELECT doc.doctor_id, doc.name AS doctor_name, doc.specialty,
+                  dept.name AS department_name
+           FROM DOCTOR doc
+           JOIN DEPARTMENT dept ON dept.department_id = doc.department_id
+           ORDER BY dept.name, doc.name"""
+    )
+    appointments = fetch_all(
+        """SELECT a.appointment_id, a.scheduled_at, a.fee, a.reason, a.status,
+                  doc.name AS doctor_name, dept.name AS department_name,
+                  EXISTS (
+                      SELECT 1 FROM PAYMENT pay
+                      WHERE pay.appointment_id = a.appointment_id AND pay.status = 'PAID'
+                  ) AS has_paid_payment,
+                  (
+                      SELECT r.status
+                      FROM CANCELLATION c
+                      JOIN REFUND r ON r.cancellation_id = c.cancellation_id
+                      WHERE c.appointment_id = a.appointment_id
+                      ORDER BY r.refund_id DESC
+                      LIMIT 1
+                  ) AS refund_status
+           FROM APPOINTMENT a
+           JOIN DOCTOR doc ON doc.doctor_id = a.doctor_id
+           JOIN DEPARTMENT dept ON dept.department_id = doc.department_id
+           WHERE a.patient_no = %s
+           ORDER BY a.scheduled_at DESC, a.appointment_id DESC""",
+        (patient["patient_no"],),
+    )
+    prescriptions = fetch_all(
+        """SELECT pr.prescription_id, pr.prescription_date, pr.notes,
+                  doc.name AS doctor_name, pi.line_no, med.name AS medication_name,
+                  pi.dose, pi.frequency_per_day, pi.start_date, pi.end_date
+           FROM PRESCRIPTION pr
+           JOIN DOCTOR doc ON doc.doctor_id = pr.doctor_id
+           JOIN PRESCRIPTION_ITEM pi ON pi.prescription_id = pr.prescription_id
+           JOIN MEDICATION med ON med.medication_id = pi.medication_id
+           WHERE pr.patient_no = %s
+           ORDER BY pr.prescription_date DESC, pr.prescription_id DESC, pi.line_no""",
+        (patient["patient_no"],),
+    )
+    return {
+        "patient": patient,
+        "doctors": doctors,
+        "appointments": appointments,
+        "prescriptions": prescriptions,
+    }
 
 
 def record_payment(data):
@@ -91,15 +236,29 @@ def record_payment(data):
         return {"payment_id": cursor.lastrowid}
 
 
-def cancel_appointment(appointment_id, reason):
+def cancel_appointment(
+    appointment_id, reason, patient_user_id=None, refund_status="PROCESSED"
+):
     with transaction() as cursor:
-        cursor.execute(
-            "SELECT status FROM APPOINTMENT WHERE appointment_id = %s FOR UPDATE",
-            (appointment_id,),
-        )
+        if patient_user_id is None:
+            cursor.execute(
+                """SELECT status FROM APPOINTMENT
+                   WHERE appointment_id = %s FOR UPDATE""",
+                (appointment_id,),
+            )
+        else:
+            cursor.execute(
+                """SELECT a.status FROM APPOINTMENT a
+                   JOIN PATIENT p ON p.patient_no = a.patient_no
+                   WHERE a.appointment_id = %s AND p.user_id = %s
+                   FOR UPDATE""",
+                (appointment_id, patient_user_id),
+            )
         appointment = cursor.fetchone()
         if appointment is None:
-            raise LookupError("Appointment not found.")
+            if patient_user_id is None:
+                raise LookupError("Appointment not found.")
+            raise LookupError("Appointment not found for this patient.")
         if appointment["status"] == "CANCELLED":
             raise ValueError("Appointment is already cancelled.")
         cursor.execute(
@@ -117,13 +276,73 @@ def cancel_appointment(appointment_id, reason):
         )
         refunds = []
         for payment in cursor.fetchall():
-            cursor.execute(
-                """INSERT INTO REFUND (refund_date, amount, status, payment_id, cancellation_id)
-                   VALUES (CURRENT_DATE, %s, 'PROCESSED', %s, %s)""",
-                (payment["amount"], payment["payment_id"], cancellation_id),
-            )
-            refunds.append(cursor.lastrowid)
+            if refund_status is not None:
+                cursor.execute(
+                    """INSERT INTO REFUND
+                       (refund_date, amount, status, payment_id, cancellation_id)
+                       VALUES (CURRENT_DATE, %s, %s, %s, %s)""",
+                    (
+                        payment["amount"], refund_status,
+                        payment["payment_id"], cancellation_id,
+                    ),
+                )
+                refunds.append(cursor.lastrowid)
         return {"cancellation_id": cancellation_id, "refund_ids": refunds}
+
+
+def request_patient_refund(appointment_id, user_id):
+    with transaction() as cursor:
+        cursor.execute(
+            """SELECT a.status FROM APPOINTMENT a
+               JOIN PATIENT p ON p.patient_no = a.patient_no
+               WHERE a.appointment_id = %s AND p.user_id = %s
+               FOR UPDATE""",
+            (appointment_id, user_id),
+        )
+        appointment = cursor.fetchone()
+        if appointment is None:
+            raise LookupError("Appointment not found for this patient.")
+        if appointment["status"] != "CANCELLED":
+            raise ValueError("Cancel this appointment before requesting a refund.")
+
+        cursor.execute(
+            "SELECT cancellation_id FROM CANCELLATION WHERE appointment_id = %s FOR UPDATE",
+            (appointment_id,),
+        )
+        cancellation = cursor.fetchone()
+        if cancellation is None:
+            raise ValueError("No cancellation record exists for this appointment.")
+
+        cursor.execute(
+            "SELECT refund_id FROM REFUND WHERE cancellation_id = %s LIMIT 1 FOR UPDATE",
+            (cancellation["cancellation_id"],),
+        )
+        if cursor.fetchone() is not None:
+            raise ValueError("A refund has already been requested or recorded.")
+
+        cursor.execute(
+            """SELECT payment_id, amount FROM PAYMENT
+               WHERE appointment_id = %s AND status = 'PAID'
+               FOR UPDATE""",
+            (appointment_id,),
+        )
+        payments = cursor.fetchall()
+        if not payments:
+            raise ValueError("No paid payment is available to refund.")
+
+        refund_ids = []
+        for payment in payments:
+            cursor.execute(
+                """INSERT INTO REFUND
+                   (refund_date, amount, status, payment_id, cancellation_id)
+                   VALUES (CURRENT_DATE, %s, 'PENDING', %s, %s)""",
+                (
+                    payment["amount"], payment["payment_id"],
+                    cancellation["cancellation_id"],
+                ),
+            )
+            refund_ids.append(cursor.lastrowid)
+        return {"refund_ids": refund_ids, "status": "PENDING"}
 
 
 def create_prescription(data):
@@ -305,7 +524,7 @@ def department_kpis(department_id=None):
                FROM DOCTOR doc
                JOIN APPOINTMENT a ON a.doctor_id = doc.doctor_id
                JOIN PAYMENT p ON p.appointment_id = a.appointment_id
-               JOIN REFUND r ON r.payment_id = p.payment_id
+               JOIN REFUND r ON r.payment_id = p.payment_id AND r.status = 'PROCESSED'
                GROUP BY doc.department_id
            ) ref ON ref.department_id = d.department_id
            WHERE 1 = 1"""
