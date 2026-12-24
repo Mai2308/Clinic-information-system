@@ -101,6 +101,7 @@ class VitalsInput(BaseModel):
 class AdmissionInput(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
     admission_date: Optional[datetime] = None
+    room_id: Optional[int] = None
 
 
 class PatientInput(BaseModel):

@@ -42,13 +42,23 @@ def create_patient(data):
         )
         admission_id = None
         if data.admission:
+            if data.admission.room_id is not None:
+                cursor.execute(
+                    "SELECT department_id FROM ROOM WHERE room_id = %s",
+                    (data.admission.room_id,),
+                )
+                room = cursor.fetchone()
+                if room is None:
+                    raise LookupError("Room not found.")
+                if room["department_id"] != data.department_id:
+                    raise ValueError("Room does not belong to the admission department.")
             cursor.execute(
                 """INSERT INTO ADMISSION
-                   (admission_date, status, reason, patient_no, department_id)
-                   VALUES (COALESCE(%s, CURRENT_TIMESTAMP), 'ADMITTED', %s, %s, %s)""",
+                   (admission_date, status, reason, patient_no, department_id, room_id)
+                   VALUES (COALESCE(%s, CURRENT_TIMESTAMP), 'ADMITTED', %s, %s, %s, %s)""",
                 (
                     data.admission.admission_date, data.admission.reason,
-                    patient_no, data.department_id,
+                    patient_no, data.department_id, data.admission.room_id,
                 ),
             )
             admission_id = cursor.lastrowid
@@ -576,20 +586,28 @@ def doctor_patient_activity(department_id=None):
 # Room availability is derived from the reservation time window rather than
 # ROOM.status, because a reservation only blocks its own start/end range and a
 # single status column could never be released back to 'AVAILABLE'.
+# Each admission records the ROOM it occupies, so this report reconciles admitted
+# patients against rooms: admitted_in_rooms + unassigned_admitted = admitted_count.
+# ROOM.bed_count supplies capacity (total_beds); individual beds are not tracked.
 def room_allocation(department_id=None):
     query = """SELECT dept.department_id, dept.name AS department_name,
                       COALESCE(rooms.total_rooms, 0) AS total_rooms,
+                      COALESCE(rooms.total_beds, 0) AS total_beds,
                       COALESCE(rooms.available_rooms, 0) AS available_rooms,
                       COALESCE(rooms.reserved_rooms, 0) AS reserved_rooms,
                       COALESCE(rooms.maintenance_rooms, 0) AS maintenance_rooms,
                       COALESCE(admissions.total_admissions, 0) AS total_admissions,
                       COALESCE(admissions.admitted_count, 0) AS admitted_count,
+                      COALESCE(admissions.admitted_in_rooms, 0) AS admitted_in_rooms,
+                      COALESCE(admissions.unassigned_admitted, 0) AS unassigned_admitted,
                       COALESCE(admissions.discharged_count, 0) AS discharged_count,
                       COALESCE(admissions.transferred_count, 0) AS transferred_count
                FROM DEPARTMENT dept
                LEFT JOIN (
                    SELECT r.department_id,
                           COUNT(*) AS total_rooms,
+                          SUM(CASE WHEN r.status = 'MAINTENANCE' THEN 0
+                                   ELSE r.bed_count END) AS total_beds,
                           SUM(CASE WHEN r.status = 'MAINTENANCE' THEN 0
                                    WHEN busy.room_id IS NULL THEN 1
                                    ELSE 0 END) AS available_rooms,
@@ -608,6 +626,8 @@ def room_allocation(department_id=None):
                    SELECT department_id,
                           COUNT(*) AS total_admissions,
                           SUM(CASE WHEN status = 'ADMITTED' THEN 1 ELSE 0 END) AS admitted_count,
+                          SUM(CASE WHEN status = 'ADMITTED' AND room_id IS NOT NULL THEN 1 ELSE 0 END) AS admitted_in_rooms,
+                          SUM(CASE WHEN status = 'ADMITTED' AND room_id IS NULL THEN 1 ELSE 0 END) AS unassigned_admitted,
                           SUM(CASE WHEN status = 'DISCHARGED' THEN 1 ELSE 0 END) AS discharged_count,
                           SUM(CASE WHEN status = 'TRANSFERRED' THEN 1 ELSE 0 END) AS transferred_count
                    FROM ADMISSION

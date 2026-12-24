@@ -117,6 +117,14 @@
         <label for="admission-date">Admission date <span class="field-hint">Optional</span></label>
         <input id="admission-date" name="admission_date" type="datetime-local">
       </div>
+      <div class="form-field">
+        <label for="admission-room">Room <span class="field-hint">Optional; must belong to the same department</span></label>
+        <select id="admission-room" name="admission_room_id">
+          <option value="">No room assigned</option>
+          <option value="1">ED-01 · EXAM · Department 1</option>
+          <option value="2">IM-12 · CONSULT · Department 2</option>
+        </select>
+      </div>
     </div>
   </section>
 
