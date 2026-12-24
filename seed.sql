@@ -53,10 +53,10 @@ VALUES
         'Demo examination', 'EXAM', 1, 1, 1);
 
 INSERT INTO ADMISSION
-    (admission_id, admission_date, status, reason, patient_no, department_id)
+    (admission_id, admission_date, status, reason, patient_no, department_id, room_id)
 VALUES
-    (1, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 1 DAY), 'ADMITTED', 'Observation after acute symptoms', 1, 1),
-    (2, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 10 DAY), 'DISCHARGED', 'Blood pressure monitoring', 2, 2);
+    (1, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 1 DAY), 'ADMITTED', 'Observation after acute symptoms', 1, 1, 1),
+    (2, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 10 DAY), 'DISCHARGED', 'Blood pressure monitoring', 2, 2, 2);
 UPDATE ADMISSION SET discharge_date = DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 8 DAY) WHERE admission_id = 2;
 
 INSERT INTO APPOINTMENT

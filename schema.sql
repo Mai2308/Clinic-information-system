@@ -154,12 +154,16 @@ CREATE TABLE ADMISSION (
     reason VARCHAR(500) NOT NULL,
     patient_no INT NOT NULL,
     department_id INT NOT NULL,
+    room_id INT NULL,
     CONSTRAINT chk_admission_dates CHECK (discharge_date IS NULL OR discharge_date >= admission_date),
     CONSTRAINT chk_admission_status CHECK (status IN ('ADMITTED', 'DISCHARGED', 'TRANSFERRED')),
     CONSTRAINT fk_admission_patient FOREIGN KEY (patient_no)
         REFERENCES PATIENT(patient_no),
     CONSTRAINT fk_admission_department FOREIGN KEY (department_id)
-        REFERENCES DEPARTMENT(department_id)
+        REFERENCES DEPARTMENT(department_id),
+    CONSTRAINT fk_admission_room FOREIGN KEY (room_id)
+        REFERENCES ROOM(room_id) ON DELETE SET NULL,
+    INDEX ix_admission_room (room_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE APPOINTMENT (

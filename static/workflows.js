@@ -91,7 +91,8 @@
       if (admissionToggle.checked) {
         payload.admission = {
           reason: values.get("admission_reason").trim(),
-          admission_date: values.get("admission_date") || null
+          admission_date: values.get("admission_date") || null,
+          room_id: numberOrNull(values.get("admission_room_id"))
         };
       }
       submitJson(targetForm, "/api/patients", payload, (body) => {

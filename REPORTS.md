@@ -10,7 +10,7 @@
 | `department_kpis` | Counts total and cancelled appointments; sums paid payments and processed refunds in separate pre-aggregations to avoid join fan-out; derives net revenue. Pending refund requests are not subtracted from revenue. | All-time, optionally one department. |
 | `top_medications` | Joins `PRESCRIPTION_ITEM`, `MEDICATION`, `PRESCRIPTION`, and `DOCTOR`; groups by medication and reports line count, daily doses, and distinct patients; requires `COUNT(*) >= 2`. | All-time, optionally scoped through the prescribing doctor's department. |
 | `doctor_patient_activity` | Joins `TREATS`, `DOCTOR`, `PATIENT`, and `DEPARTMENT`; groups by doctor and department, counting distinct patients and summing `hours_per_week`. | All-time, optionally one department. |
-| `room_allocation` | Starts from `DEPARTMENT` and left-joins separately pre-aggregated `ROOM` status counts and `ADMISSION` status counts, avoiding room/admission fan-out. | All-time, optionally one department. |
+| `room_allocation` | Starts from `DEPARTMENT` and left-joins separately pre-aggregated `ROOM` counts (rooms, plus beds in rooms that are not under maintenance as `total_beds`) and `ADMISSION` status counts, avoiding room/admission fan-out. A room counts as reserved while a `ROOM_RESERVATION` window covers `NOW()`. Admitted patients are split into `admitted_in_rooms` (with `ADMISSION.room_id`) and `unassigned_admitted` (without), so `admitted_in_rooms + unassigned_admitted = admitted_count`. | All-time, optionally one department. |
 
 Room statuses are `AVAILABLE`, `RESERVED`, and `MAINTENANCE`; admission statuses are `ADMITTED`, `DISCHARGED`, and `TRANSFERRED`, as constrained by `schema.sql`.
 

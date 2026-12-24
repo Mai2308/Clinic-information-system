@@ -140,6 +140,7 @@ Types, nullability, and constraints below are taken from `schema.sql`. Primary-k
 | `reason` | `VARCHAR(500)` | NOT NULL | — | Admission reason. |
 | `patient_no` | `INT` | NOT NULL | FK → `PATIENT.patient_no` | Admitted patient. |
 | `department_id` | `INT` | NOT NULL | FK → `DEPARTMENT.department_id` | Admission department. |
+| `room_id` | `INT` | NULL | FK → `ROOM.room_id`, `ON DELETE SET NULL`; INDEX `ix_admission_room` with `status` | Room the patient occupies during the admission; `NULL` when no room is assigned. |
 
 ## Appointments & Billing
 
