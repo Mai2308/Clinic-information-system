@@ -401,7 +401,8 @@ def reserve_room(data):
             ),
         )
         reservation_id = cursor.lastrowid
-        cursor.execute("UPDATE ROOM SET status = 'RESERVED' WHERE room_id = %s", (data.room_id,))
+        # ROOM.status is left alone here: a reservation covers a time range, so
+        # room_allocation() derives occupancy from ROOM_RESERVATION instead.
         return {"reservation_id": reservation_id}
 
 
@@ -572,6 +573,9 @@ def doctor_patient_activity(department_id=None):
     return fetch_all(query, params)
 
 
+# Room availability is derived from the reservation time window rather than
+# ROOM.status, because a reservation only blocks its own start/end range and a
+# single status column could never be released back to 'AVAILABLE'.
 def room_allocation(department_id=None):
     query = """SELECT dept.department_id, dept.name AS department_name,
                       COALESCE(rooms.total_rooms, 0) AS total_rooms,
@@ -584,13 +588,21 @@ def room_allocation(department_id=None):
                       COALESCE(admissions.transferred_count, 0) AS transferred_count
                FROM DEPARTMENT dept
                LEFT JOIN (
-                   SELECT department_id,
+                   SELECT r.department_id,
                           COUNT(*) AS total_rooms,
-                          SUM(CASE WHEN status = 'AVAILABLE' THEN 1 ELSE 0 END) AS available_rooms,
-                          SUM(CASE WHEN status = 'RESERVED' THEN 1 ELSE 0 END) AS reserved_rooms,
-                          SUM(CASE WHEN status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS maintenance_rooms
-                   FROM ROOM
-                   GROUP BY department_id
+                          SUM(CASE WHEN r.status = 'MAINTENANCE' THEN 0
+                                   WHEN busy.room_id IS NULL THEN 1
+                                   ELSE 0 END) AS available_rooms,
+                          SUM(CASE WHEN r.status <> 'MAINTENANCE'
+                                    AND busy.room_id IS NOT NULL THEN 1 ELSE 0 END) AS reserved_rooms,
+                          SUM(CASE WHEN r.status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS maintenance_rooms
+                   FROM ROOM r
+                   LEFT JOIN (
+                       SELECT DISTINCT room_id
+                       FROM ROOM_RESERVATION
+                       WHERE start_datetime <= NOW() AND end_datetime > NOW()
+                   ) busy ON busy.room_id = r.room_id
+                   GROUP BY r.department_id
                ) rooms ON rooms.department_id = dept.department_id
                LEFT JOIN (
                    SELECT department_id,
