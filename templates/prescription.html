@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="workflow-heading">
+  <div>
+    <span class="eyebrow">MEDICATION MANAGEMENT</span>
+    <h1>Prescription entry</h1>
+    <p>Create a prescription with one or more medication items. The header and items save atomically.</p>
+  </div>
+  <a class="text-link" href="/docs">Open API Docs <span aria-hidden="true">↗</span></a>
+</section>
+
+<form id="prescription-form" class="workflow-form" data-workflow="prescription" novalidate>
+  <section class="form-card">
+    <div class="form-section-heading">
+      <span class="form-section-icon">01</span>
+      <div><h2>Prescription details</h2><p>Identify the prescribing doctor and patient.</p></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="prescription-doctor">Doctor ID <span class="required-mark">*</span></label>
+        <input id="prescription-doctor" name="doctor_id" type="number" min="1" required inputmode="numeric">
+      </div>
+      <div class="form-field">
+        <label for="prescription-patient">Patient number <span class="required-mark">*</span></label>
+        <input id="prescription-patient" name="patient_no" type="number" min="1" required inputmode="numeric">
+      </div>
+      <div class="form-field">
+        <label for="prescription-date">Prescription date <span class="field-hint">Optional</span></label>
+        <input id="prescription-date" name="prescription_date" type="date">
+      </div>
+      <div class="form-field form-field--full">
+        <label for="prescription-notes">Notes</label>
+        <textarea id="prescription-notes" name="notes" rows="3"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="form-card">
+    <div class="form-section-heading form-section-heading--actions">
+      <div class="form-section-title">
+        <span class="form-section-icon">02</span>
+        <div><h2>Medication items</h2><p>Add at least one item. A failed item insert rolls back the whole prescription.</p></div>
+      </div>
+      <button id="add-prescription-item" class="button button--secondary button--small" type="button">＋ Add item</button>
+    </div>
+    <div id="prescription-items" class="prescription-items"></div>
+  </section>
+
+  <template id="prescription-item-template">
+    <article class="prescription-item">
+      <div class="prescription-item-heading">
+        <strong class="item-label">Medication item</strong>
+        <button class="remove-item-button" type="button">Remove</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Dose <span class="required-mark">*</span></label>
+          <input name="dose" maxlength="100" required placeholder="e.g. 1 tablet">
+        </div>
+        <div class="form-field">
+          <label>Medication ID <span class="required-mark">*</span></label>
+          <input name="medication_id" type="number" min="1" required inputmode="numeric">
+        </div>
+        <div class="form-field">
+          <label>Frequency per day <span class="required-mark">*</span></label>
+          <input name="frequency_per_day" type="number" min="1" max="24" step="1" required>
+        </div>
+        <div class="form-field">
+          <label>Start date <span class="required-mark">*</span></label>
+          <input name="start_date" type="date" required>
+        </div>
+        <div class="form-field">
+          <label>End date <span class="field-hint">Optional</span></label>
+          <input name="end_date" type="date">
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <div class="form-actions">
+    <p class="form-required-note"><span class="required-mark">*</span> Required fields</p>
+    <button class="button button--primary" type="submit">Create prescription <span aria-hidden="true">→</span></button>
+  </div>
+  <div class="form-result" role="status" aria-live="polite" hidden></div>
+</form>
+{% endblock %}

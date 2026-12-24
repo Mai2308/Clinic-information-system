@@ -1,0 +1,390 @@
+"""Parameterized application operations and reporting queries."""
+
+from db import fetch_all, transaction
+
+
+def create_patient(data):
+    with transaction() as cursor:
+        cursor.execute(
+            """INSERT INTO PATIENT
+               (ssn, name, birth_date, sex, phone, address, current_status,
+                medical_history, emerg_contact, department_id, user_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (
+                data.ssn, data.name, data.birth_date, data.sex, data.phone,
+                data.address, data.current_status, data.medical_history,
+                data.emerg_contact, data.department_id, data.user_id,
+            ),
+        )
+        patient_no = cursor.lastrowid
+        cursor.execute(
+            """INSERT INTO VITALS
+               (recorded_at, temperature, heart_rate, systolic, diastolic,
+                recorded_by, patient_no)
+               VALUES (COALESCE(%s, CURRENT_TIMESTAMP), %s, %s, %s, %s, %s, %s)""",
+            (
+                data.vitals.recorded_at, data.vitals.temperature,
+                data.vitals.heart_rate, data.vitals.systolic,
+                data.vitals.diastolic, data.vitals.recorded_by, patient_no,
+            ),
+        )
+        admission_id = None
+        if data.admission:
+            cursor.execute(
+                """INSERT INTO ADMISSION
+                   (admission_date, status, reason, patient_no, department_id)
+                   VALUES (COALESCE(%s, CURRENT_TIMESTAMP), 'ADMITTED', %s, %s, %s)""",
+                (
+                    data.admission.admission_date, data.admission.reason,
+                    patient_no, data.department_id,
+                ),
+            )
+            admission_id = cursor.lastrowid
+        return {"patient_no": patient_no, "admission_id": admission_id}
+
+
+def book_appointment(data):
+    with transaction() as cursor:
+        cursor.execute(
+            "SELECT doctor_id FROM DOCTOR WHERE doctor_id = %s FOR UPDATE",
+            (data.doctor_id,),
+        )
+        if cursor.fetchone() is None:
+            raise LookupError("Doctor not found.")
+        cursor.execute("SELECT patient_no FROM PATIENT WHERE patient_no = %s", (data.patient_no,))
+        if cursor.fetchone() is None:
+            raise LookupError("Patient not found.")
+        cursor.execute(
+            """SELECT appointment_id FROM APPOINTMENT
+               WHERE doctor_id = %s AND status <> 'CANCELLED'
+                 AND scheduled_at < DATE_ADD(%s, INTERVAL 30 MINUTE)
+                 AND scheduled_at > DATE_SUB(%s, INTERVAL 30 MINUTE)
+               LIMIT 1 FOR UPDATE""",
+            (data.doctor_id, data.scheduled_at, data.scheduled_at),
+        )
+        if cursor.fetchone():
+            raise TimeoutError("Doctor already has an appointment in this 30-minute slot.")
+        cursor.execute(
+            """INSERT INTO APPOINTMENT (scheduled_at, fee, reason, status, doctor_id, patient_no)
+               VALUES (%s, %s, %s, 'PENDING', %s, %s)""",
+            (data.scheduled_at, data.fee, data.reason, data.doctor_id, data.patient_no),
+        )
+        appointment_id = cursor.lastrowid
+        cursor.execute(
+            """INSERT INTO TREATS (doctor_id, patient_no, hours_per_week)
+               VALUES (%s, %s, %s)
+               ON DUPLICATE KEY UPDATE hours_per_week = VALUES(hours_per_week)""",
+            (data.doctor_id, data.patient_no, data.hours_per_week),
+        )
+        return {"appointment_id": appointment_id}
+
+
+def record_payment(data):
+    with transaction() as cursor:
+        cursor.execute("SELECT appointment_id FROM APPOINTMENT WHERE appointment_id = %s", (data.appointment_id,))
+        if cursor.fetchone() is None:
+            raise LookupError("Appointment not found.")
+        cursor.execute(
+            "INSERT INTO PAYMENT (method, status, amount, appointment_id) VALUES (%s, %s, %s, %s)",
+            (data.method, data.status, data.amount, data.appointment_id),
+        )
+        return {"payment_id": cursor.lastrowid}
+
+
+def cancel_appointment(appointment_id, reason):
+    with transaction() as cursor:
+        cursor.execute(
+            "SELECT status FROM APPOINTMENT WHERE appointment_id = %s FOR UPDATE",
+            (appointment_id,),
+        )
+        appointment = cursor.fetchone()
+        if appointment is None:
+            raise LookupError("Appointment not found.")
+        if appointment["status"] == "CANCELLED":
+            raise ValueError("Appointment is already cancelled.")
+        cursor.execute(
+            "INSERT INTO CANCELLATION (reason, cancel_datetime, appointment_id) VALUES (%s, CURRENT_TIMESTAMP, %s)",
+            (reason, appointment_id),
+        )
+        cancellation_id = cursor.lastrowid
+        cursor.execute(
+            "UPDATE APPOINTMENT SET status = 'CANCELLED' WHERE appointment_id = %s",
+            (appointment_id,),
+        )
+        cursor.execute(
+            "SELECT payment_id, amount FROM PAYMENT WHERE appointment_id = %s AND status = 'PAID' FOR UPDATE",
+            (appointment_id,),
+        )
+        refunds = []
+        for payment in cursor.fetchall():
+            cursor.execute(
+                """INSERT INTO REFUND (refund_date, amount, status, payment_id, cancellation_id)
+                   VALUES (CURRENT_DATE, %s, 'PROCESSED', %s, %s)""",
+                (payment["amount"], payment["payment_id"], cancellation_id),
+            )
+            refunds.append(cursor.lastrowid)
+        return {"cancellation_id": cancellation_id, "refund_ids": refunds}
+
+
+def create_prescription(data):
+    with transaction() as cursor:
+        cursor.execute(
+            """INSERT INTO PRESCRIPTION (prescription_date, notes, doctor_id, patient_no)
+               VALUES (COALESCE(%s, CURRENT_DATE), %s, %s, %s)""",
+            (data.prescription_date, data.notes, data.doctor_id, data.patient_no),
+        )
+        prescription_id = cursor.lastrowid
+        for line_no, item in enumerate(data.items, start=1):
+            cursor.execute(
+                """INSERT INTO PRESCRIPTION_ITEM
+                   (prescription_id, line_no, dose, frequency_per_day, start_date,
+                    end_date, medication_id)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                (
+                    prescription_id, line_no, item.dose, item.frequency_per_day,
+                    item.start_date, item.end_date, item.medication_id,
+                ),
+            )
+        return {"prescription_id": prescription_id, "item_count": len(data.items)}
+
+
+def reserve_room(data):
+    with transaction() as cursor:
+        if data.end_datetime <= data.start_datetime:
+            raise ValueError("end_datetime must be later than start_datetime.")
+        cursor.execute(
+            "SELECT room_id, status, type FROM ROOM WHERE room_id = %s FOR UPDATE",
+            (data.room_id,),
+        )
+        room = cursor.fetchone()
+        if room is None:
+            raise LookupError("Room not found.")
+        if room["status"].strip().upper() == "MAINTENANCE":
+            raise ValueError("Room is under maintenance and cannot be reserved.")
+        requested_type = (data.room_type_needed or "").strip()
+        if requested_type and requested_type.casefold() != room["type"].strip().casefold():
+            raise ValueError("Requested room type does not match the selected room.")
+        cursor.execute(
+            """SELECT reservation_id FROM ROOM_RESERVATION
+               WHERE room_id = %s AND start_datetime < %s AND end_datetime > %s
+               LIMIT 1 FOR UPDATE""",
+            (data.room_id, data.end_datetime, data.start_datetime),
+        )
+        if cursor.fetchone():
+            raise TimeoutError("Room is already reserved during that time range.")
+        cursor.execute(
+            """INSERT INTO ROOM_RESERVATION
+               (start_datetime, end_datetime, purpose, room_type_needed, room_id, doctor_id, patient_no)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+            (
+                data.start_datetime, data.end_datetime, data.purpose,
+                data.room_type_needed, data.room_id, data.doctor_id, data.patient_no,
+            ),
+        )
+        reservation_id = cursor.lastrowid
+        cursor.execute("UPDATE ROOM SET status = 'RESERVED' WHERE room_id = %s", (data.room_id,))
+        return {"reservation_id": reservation_id}
+
+
+def save_upload(data):
+    with transaction() as cursor:
+        cursor.execute(
+            """INSERT INTO UPLOADED_FILE
+               (file_path, description, file_type, file_name, uploaded_at, size_kb, user_id)
+               VALUES (%s, %s, %s, %s, COALESCE(%s, CURRENT_TIMESTAMP), %s, %s)""",
+            (
+                data.file_path, data.description, data.file_type, data.file_name,
+                data.uploaded_at, data.size_kb, data.user_id,
+            ),
+        )
+        return {"file_id": cursor.lastrowid}
+
+
+def create_contact_request(data):
+    with transaction() as cursor:
+        cursor.execute(
+            """INSERT INTO CONTACT_REQUEST
+               (full_name, email, phone, subject, message, submitted_at, handled_by, handled_by_user_id)
+               VALUES (%s, %s, %s, %s, %s, COALESCE(%s, CURRENT_TIMESTAMP), %s, %s)""",
+            (
+                data.full_name, data.email, data.phone, data.subject, data.message,
+                data.submitted_at, data.handled_by, data.handled_by_user_id,
+            ),
+        )
+        return {"request_id": cursor.lastrowid}
+
+
+# Appointment lists cover [DATE_SUB(CURDATE(), INTERVAL 30 DAY),
+# DATE_ADD(CURDATE(), INTERVAL 1 DAY)); KPI and medication aggregates are all-time
+# unless a department filter is supplied.
+def appointment_report(department_id=None):
+    return fetch_all(
+        """SELECT a.appointment_id, a.scheduled_at, a.fee, a.reason, a.status,
+                  p.patient_no, p.name AS patient_name,
+                  d.doctor_id, d.name AS doctor_name,
+                  dept.department_id, dept.name AS department_name,
+                  pay.payment_id, pay.status AS payment_status, pay.amount AS payment_amount
+           FROM APPOINTMENT a
+           JOIN PATIENT p ON p.patient_no = a.patient_no
+           JOIN DOCTOR d ON d.doctor_id = a.doctor_id
+           JOIN DEPARTMENT dept ON dept.department_id = d.department_id
+           LEFT JOIN PAYMENT pay ON pay.appointment_id = a.appointment_id
+           WHERE a.scheduled_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+             AND a.scheduled_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+             AND (%s IS NULL OR dept.department_id = %s)
+           ORDER BY a.scheduled_at DESC""",
+        (department_id, department_id),
+    )
+
+
+def unpaid_appointment_report(department_id=None):
+    return fetch_all(
+        """SELECT a.appointment_id, a.scheduled_at, a.status, a.fee,
+                  p.patient_no, p.name AS patient_name, d.name AS doctor_name,
+                  dept.department_id, dept.name AS department_name
+           FROM APPOINTMENT a
+           JOIN PATIENT p ON p.patient_no = a.patient_no
+           JOIN DOCTOR d ON d.doctor_id = a.doctor_id
+           JOIN DEPARTMENT dept ON dept.department_id = d.department_id
+           WHERE a.scheduled_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+             AND a.scheduled_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+             AND a.status <> 'CANCELLED'
+             AND (a.status IN ('PENDING', 'FAILED')
+                  OR NOT EXISTS (SELECT 1 FROM PAYMENT pmt
+                                 WHERE pmt.appointment_id = a.appointment_id AND pmt.status = 'PAID'))
+             AND (%s IS NULL OR dept.department_id = %s)
+           ORDER BY a.scheduled_at DESC""",
+        (department_id, department_id),
+    )
+
+
+def department_patient_report(department_id=None):
+    return fetch_all(
+        """SELECT DISTINCT p.patient_no, p.name, p.department_id,
+                  dept.name AS department_name, p.current_status,
+                  latest_admission.latest_admission_at
+           FROM PATIENT p
+           JOIN DEPARTMENT dept ON dept.department_id = p.department_id
+           LEFT JOIN (
+               SELECT patient_no, department_id,
+                      MAX(admission_date) AS latest_admission_at
+               FROM ADMISSION
+               GROUP BY patient_no, department_id
+           ) latest_admission
+             ON latest_admission.patient_no = p.patient_no
+            AND latest_admission.department_id = p.department_id
+           WHERE (%s IS NULL OR p.department_id = %s)
+           ORDER BY dept.name, p.name, p.patient_no""",
+        (department_id, department_id),
+    )
+
+
+def department_kpis(department_id=None):
+    query = """SELECT d.department_id, d.name AS department_name,
+                  appt.total_appointments, appt.cancelled_count,
+                  COALESCE(pay.gross_paid, 0) AS gross_paid,
+                  COALESCE(ref.total_refunds, 0) AS total_refunds,
+                  COALESCE(pay.gross_paid, 0) - COALESCE(ref.total_refunds, 0) AS net_revenue
+           FROM DEPARTMENT d
+           JOIN (
+               SELECT doc.department_id, COUNT(DISTINCT a.appointment_id) AS total_appointments,
+                      COUNT(DISTINCT CASE WHEN a.status = 'CANCELLED' THEN a.appointment_id END) AS cancelled_count
+               FROM DOCTOR doc JOIN APPOINTMENT a ON a.doctor_id = doc.doctor_id
+               GROUP BY doc.department_id
+               HAVING COUNT(DISTINCT a.appointment_id) > 0
+           ) appt ON appt.department_id = d.department_id
+           LEFT JOIN (
+               SELECT doc.department_id, SUM(p.amount) AS gross_paid
+               FROM DOCTOR doc
+               JOIN APPOINTMENT a ON a.doctor_id = doc.doctor_id
+               JOIN PAYMENT p ON p.appointment_id = a.appointment_id AND p.status = 'PAID'
+               GROUP BY doc.department_id
+           ) pay ON pay.department_id = d.department_id
+           LEFT JOIN (
+               SELECT doc.department_id, SUM(r.amount) AS total_refunds
+               FROM DOCTOR doc
+               JOIN APPOINTMENT a ON a.doctor_id = doc.doctor_id
+               JOIN PAYMENT p ON p.appointment_id = a.appointment_id
+               JOIN REFUND r ON r.payment_id = p.payment_id
+               GROUP BY doc.department_id
+           ) ref ON ref.department_id = d.department_id
+           WHERE 1 = 1"""
+    params = ()
+    if department_id is not None:
+        query += " AND d.department_id = %s"
+        params = (department_id,)
+    query += " ORDER BY net_revenue DESC"
+    return fetch_all(query, params)
+
+
+def top_medications(department_id=None):
+    query = """SELECT m.medication_id, m.name, COUNT(*) AS line_count,
+                  SUM(pi.frequency_per_day) AS total_daily_doses,
+                  COUNT(DISTINCT pr.patient_no) AS distinct_patients
+           FROM PRESCRIPTION_ITEM pi
+           JOIN MEDICATION m ON m.medication_id = pi.medication_id
+           JOIN PRESCRIPTION pr ON pr.prescription_id = pi.prescription_id
+           JOIN DOCTOR d ON d.doctor_id = pr.doctor_id"""
+    params = ()
+    if department_id is not None:
+        query += " WHERE d.department_id = %s"
+        params = (department_id,)
+    query += """ GROUP BY m.medication_id, m.name
+                 HAVING COUNT(*) >= 2
+                 ORDER BY line_count DESC, total_daily_doses DESC"""
+    return fetch_all(query, params)
+
+
+def doctor_patient_activity(department_id=None):
+    query = """SELECT d.doctor_id, d.name AS doctor_name,
+                      dept.department_id, dept.name AS department_name,
+                      COUNT(DISTINCT p.patient_no) AS patient_count,
+                      COALESCE(SUM(t.hours_per_week), 0) AS total_hours_per_week
+               FROM TREATS t
+               JOIN DOCTOR d ON d.doctor_id = t.doctor_id
+               JOIN PATIENT p ON p.patient_no = t.patient_no
+               JOIN DEPARTMENT dept ON dept.department_id = d.department_id"""
+    params = ()
+    if department_id is not None:
+        query += " WHERE dept.department_id = %s"
+        params = (department_id,)
+    query += """ GROUP BY d.doctor_id, d.name, dept.department_id, dept.name
+                 ORDER BY dept.name, d.name"""
+    return fetch_all(query, params)
+
+
+def room_allocation(department_id=None):
+    query = """SELECT dept.department_id, dept.name AS department_name,
+                      COALESCE(rooms.total_rooms, 0) AS total_rooms,
+                      COALESCE(rooms.available_rooms, 0) AS available_rooms,
+                      COALESCE(rooms.reserved_rooms, 0) AS reserved_rooms,
+                      COALESCE(rooms.maintenance_rooms, 0) AS maintenance_rooms,
+                      COALESCE(admissions.total_admissions, 0) AS total_admissions,
+                      COALESCE(admissions.admitted_count, 0) AS admitted_count,
+                      COALESCE(admissions.discharged_count, 0) AS discharged_count,
+                      COALESCE(admissions.transferred_count, 0) AS transferred_count
+               FROM DEPARTMENT dept
+               LEFT JOIN (
+                   SELECT department_id,
+                          COUNT(*) AS total_rooms,
+                          SUM(CASE WHEN status = 'AVAILABLE' THEN 1 ELSE 0 END) AS available_rooms,
+                          SUM(CASE WHEN status = 'RESERVED' THEN 1 ELSE 0 END) AS reserved_rooms,
+                          SUM(CASE WHEN status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS maintenance_rooms
+                   FROM ROOM
+                   GROUP BY department_id
+               ) rooms ON rooms.department_id = dept.department_id
+               LEFT JOIN (
+                   SELECT department_id,
+                          COUNT(*) AS total_admissions,
+                          SUM(CASE WHEN status = 'ADMITTED' THEN 1 ELSE 0 END) AS admitted_count,
+                          SUM(CASE WHEN status = 'DISCHARGED' THEN 1 ELSE 0 END) AS discharged_count,
+                          SUM(CASE WHEN status = 'TRANSFERRED' THEN 1 ELSE 0 END) AS transferred_count
+                   FROM ADMISSION
+                   GROUP BY department_id
+               ) admissions ON admissions.department_id = dept.department_id"""
+    params = ()
+    if department_id is not None:
+        query += " WHERE dept.department_id = %s"
+        params = (department_id,)
+    query += " ORDER BY dept.name"
+    return fetch_all(query, params)

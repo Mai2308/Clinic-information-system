@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="workflow-heading">
+  <div>
+    <span class="eyebrow">PATIENT SERVICES</span>
+    <h1>Patient intake</h1>
+    <p>Create a patient record with initial vitals and, when needed, an admission.</p>
+  </div>
+  <a class="text-link" href="/docs">Open API Docs <span aria-hidden="true">↗</span></a>
+</section>
+
+<form id="patient-intake-form" class="workflow-form" data-workflow="patient" novalidate>
+  <section class="form-card">
+    <div class="form-section-heading">
+      <span class="form-section-icon">01</span>
+      <div><h2>Patient details</h2><p>Basic identity and contact information.</p></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="patient-ssn">SSN / patient identifier <span class="required-mark">*</span></label>
+        <input id="patient-ssn" name="ssn" maxlength="32" required autocomplete="off">
+      </div>
+      <div class="form-field">
+        <label for="patient-name">Full name <span class="required-mark">*</span></label>
+        <input id="patient-name" name="name" maxlength="150" required autocomplete="name">
+      </div>
+      <div class="form-field">
+        <label for="patient-birth-date">Birth date <span class="required-mark">*</span></label>
+        <input id="patient-birth-date" name="birth_date" type="date" required>
+      </div>
+      <div class="form-field">
+        <label for="patient-sex">Sex <span class="required-mark">*</span></label>
+        <select id="patient-sex" name="sex" required>
+          <option value="">Select…</option><option value="F">F</option><option value="M">M</option><option value="X">X</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="patient-department">Department <span class="required-mark">*</span></label>
+        <select id="patient-department" name="department_id" required>
+          <option value="1">Emergency Department</option>
+          <option value="2">Internal Medicine</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="patient-phone">Phone</label>
+        <input id="patient-phone" name="phone" maxlength="32" autocomplete="tel">
+      </div>
+      <div class="form-field form-field--full">
+        <label for="patient-address">Address</label>
+        <input id="patient-address" name="address" maxlength="500" autocomplete="street-address">
+      </div>
+      <div class="form-field">
+        <label for="patient-status">Current status</label>
+        <select id="patient-status" name="current_status">
+          <option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="DECEASED">Deceased</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="patient-user-id">Linked user ID <span class="field-hint">Optional</span></label>
+        <input id="patient-user-id" name="user_id" type="number" min="1" inputmode="numeric">
+      </div>
+      <div class="form-field">
+        <label for="patient-emergency-contact">Emergency contact</label>
+        <input id="patient-emergency-contact" name="emerg_contact" maxlength="255">
+      </div>
+      <div class="form-field">
+        <label for="patient-recorded-by">Vitals recorded by user ID <span class="field-hint">Optional</span></label>
+        <input id="patient-recorded-by" name="recorded_by" type="number" min="1" inputmode="numeric">
+      </div>
+      <div class="form-field form-field--full">
+        <label for="patient-history">Medical history</label>
+        <textarea id="patient-history" name="medical_history" rows="3"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="form-card">
+    <div class="form-section-heading">
+      <span class="form-section-icon">02</span>
+      <div><h2>Initial vitals</h2><p>Recorded together with the patient intake.</p></div>
+    </div>
+    <div class="form-grid form-grid--four">
+      <div class="form-field">
+        <label for="vital-temperature">Temperature (°C) <span class="required-mark">*</span></label>
+        <input id="vital-temperature" name="temperature" type="number" min="0.1" max="50" step="0.1" required>
+      </div>
+      <div class="form-field">
+        <label for="vital-heart-rate">Heart rate <span class="required-mark">*</span></label>
+        <input id="vital-heart-rate" name="heart_rate" type="number" min="1" max="300" step="1" required>
+      </div>
+      <div class="form-field">
+        <label for="vital-systolic">Systolic <span class="required-mark">*</span></label>
+        <input id="vital-systolic" name="systolic" type="number" min="1" max="400" step="1" required>
+      </div>
+      <div class="form-field">
+        <label for="vital-diastolic">Diastolic <span class="required-mark">*</span></label>
+        <input id="vital-diastolic" name="diastolic" type="number" min="1" max="300" step="1" required>
+      </div>
+      <div class="form-field form-field--full">
+        <label for="vital-recorded-at">Recorded at <span class="field-hint">Optional; defaults to current time</span></label>
+        <input id="vital-recorded-at" name="recorded_at" type="datetime-local">
+      </div>
+    </div>
+  </section>
+
+  <section class="form-card">
+    <label class="checkbox-row" for="include-admission">
+      <input id="include-admission" type="checkbox">
+      <span><strong>Create an admission</strong><small>Include an optional admission record in the same intake transaction.</small></span>
+    </label>
+    <div id="admission-fields" class="form-grid admission-fields" hidden>
+      <div class="form-field form-field--full">
+        <label for="admission-reason">Admission reason <span class="required-mark">*</span></label>
+        <input id="admission-reason" name="admission_reason" maxlength="500">
+      </div>
+      <div class="form-field">
+        <label for="admission-date">Admission date <span class="field-hint">Optional</span></label>
+        <input id="admission-date" name="admission_date" type="datetime-local">
+      </div>
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <p class="form-required-note"><span class="required-mark">*</span> Required fields</p>
+    <button class="button button--primary" type="submit">Create patient <span aria-hidden="true">→</span></button>
+  </div>
+  <div class="form-result" role="status" aria-live="polite" hidden></div>
+</form>
+{% endblock %}

@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">CLINICAL ANALYTICS</span>
+    <h1>Reports overview</h1>
+    <p>Department performance, patient rosters, appointment activity, and medication trends.</p>
+  </div>
+  <span class="period-chip"><span class="period-chip-dot"></span> Appointments · last 30 calendar days</span>
+</section>
+
+<section class="filter-card" aria-label="Report filters">
+  <div class="filter-copy">
+    <span class="filter-icon" aria-hidden="true">⌕</span>
+    <span><strong>Filter your view</strong><small>Choose a department or view all departments.</small></span>
+  </div>
+  <div class="filter-controls">
+    <label for="department">Department ID</label>
+    <input id="department" name="department_id" type="number" min="1"
+           placeholder="All departments" inputmode="numeric">
+    <button id="load" class="button button--primary" type="button">
+      <span class="button-label">Load reports</span><span aria-hidden="true">→</span>
+    </button>
+  </div>
+</section>
+<p id="output" class="alert alert--info" role="status" aria-live="polite">
+  Select “Load reports” to load the latest data.
+</p>
+
+<section class="section-block report-section" aria-labelledby="kpi-heading">
+  <div class="section-heading section-heading--compact">
+    <div><span class="eyebrow">AT A GLANCE</span><h2 id="kpi-heading">Department performance</h2></div>
+    <span class="section-note">All-time financial totals</span>
+  </div>
+  <div id="kpis" class="kpi-grid">
+    <div class="empty-card">Load reports to view department KPIs.</div>
+  </div>
+</section>
+
+<section class="section-block report-section" aria-labelledby="patients-heading">
+  <div class="section-heading section-heading--compact">
+    <div><span class="eyebrow">PATIENT ROSTER</span><h2 id="patients-heading">Department patients</h2></div>
+    <span class="section-note">Grouped by each patient’s assigned department</span>
+  </div>
+  <div class="table-card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Patient no.</th><th>Name</th><th>Department</th><th>Status</th><th>Latest admission</th>
+        </tr></thead>
+        <tbody id="department-patients-body"><tr><td colspan="5" class="empty-cell">Load reports to view department patients.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section-block report-section" aria-labelledby="appointments-heading">
+  <div class="section-heading section-heading--compact">
+    <div><span class="eyebrow">SCHEDULE</span><h2 id="appointments-heading">Appointments</h2></div>
+    <span class="section-note">Last 30 calendar days</span>
+  </div>
+  <div class="table-card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Scheduled</th><th>Patient</th><th>Doctor</th><th>Department</th>
+          <th>Reason</th><th>Status</th><th>Fee / payment</th>
+        </tr></thead>
+        <tbody id="appointments-body"><tr><td colspan="7" class="empty-cell">Load reports to view appointments.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section-block report-section" aria-labelledby="unpaid-heading">
+  <div class="section-heading section-heading--compact">
+    <div><span class="eyebrow">FOLLOW-UP</span><h2 id="unpaid-heading">Unpaid appointments</h2></div>
+    <span class="section-note">Pending, failed, or unpaid · non-cancelled</span>
+  </div>
+  <div class="table-card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Scheduled</th><th>Patient</th><th>Doctor</th><th>Department</th>
+          <th>Reason</th><th>Status</th><th>Fee</th>
+        </tr></thead>
+        <tbody id="unpaid-body"><tr><td colspan="7" class="empty-cell">Load reports to view unpaid appointments.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section-block report-section" aria-labelledby="medications-heading">
+  <div class="section-heading section-heading--compact">
+    <div><span class="eyebrow">PRESCRIBING</span><h2 id="medications-heading">Top medications</h2></div>
+    <span class="section-note">All-time line counts · filtered by department</span>
+  </div>
+  <div class="table-card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Medication</th><th>Prescription lines</th><th>Daily doses</th><th>Patients</th></tr></thead>
+        <tbody id="medications-body"><tr><td colspan="4" class="empty-cell">Load reports to view medication trends.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<details class="raw-json">
+  <summary><span>View Raw JSON</span><span class="raw-json-hint">Useful for API and database demos</span></summary>
+  <pre id="raw-json">{}</pre>
+</details>
+
+<script>
+(() => {
+  const button = document.getElementById("load");
+  const department = document.getElementById("department");
+  const output = document.getElementById("output");
+  const kpis = document.getElementById("kpis");
+  const rawJson = document.getElementById("raw-json");
+  const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+
+  function setMessage(message, kind) {
+    output.textContent = message;
+    output.className = "alert alert--" + kind;
+  }
+
+  function addCell(row, content, className) {
+    const cell = document.createElement("td");
+    if (className) cell.className = className;
+    if (content instanceof Node) cell.append(content);
+    else cell.textContent = content == null || content === "" ? "—" : String(content);
+    row.append(cell);
+  }
+
+  function badge(value) {
+    const text = value || "—";
+    const normalized = String(text).toLowerCase();
+    const tone = {
+      pending: "amber", failed: "red", cancelled: "red",
+      confirmed: "blue", completed: "green", paid: "green",
+      refunded: "teal", processed: "green", admitted: "blue",
+      active: "green", inactive: "amber", deceased: "red"
+    }[normalized] || "slate";
+    const tag = document.createElement("span");
+    tag.className = "status-badge status-badge--" + tone;
+    tag.textContent = text;
+    return tag;
+  }
+
+  function renderRows(id, rows, renderRow, columns, emptyText) {
+    const body = document.getElementById(id);
+    body.replaceChildren();
+    if (!rows || rows.length === 0) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = columns;
+      cell.className = "empty-cell";
+      cell.textContent = emptyText;
+      row.append(cell);
+      body.append(row);
+      return;
+    }
+    rows.forEach((item) => body.append(renderRow(item)));
+  }
+
+  function renderKpis(rows) {
+    kpis.replaceChildren();
+    if (!rows || rows.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-card";
+      empty.textContent = "No department KPIs are available for this selection.";
+      kpis.append(empty);
+      return;
+    }
+    rows.forEach((item) => {
+      const card = document.createElement("article");
+      card.className = "department-card";
+      const heading = document.createElement("div");
+      heading.className = "department-card-heading";
+      const name = document.createElement("div");
+      const eyebrow = document.createElement("span");
+      eyebrow.className = "eyebrow";
+      eyebrow.textContent = "DEPARTMENT " + item.department_id;
+      const title = document.createElement("h3");
+      title.textContent = item.department_name;
+      name.append(eyebrow, title);
+      const mark = document.createElement("span");
+      mark.className = "department-mark";
+      mark.textContent = "✚";
+      heading.append(name, mark);
+
+      const metrics = document.createElement("div");
+      metrics.className = "metric-grid";
+      [
+        ["Total appointments", item.total_appointments, "metric--appointments"],
+        ["Cancelled", item.cancelled_count, "metric--cancelled"],
+        ["Gross paid", currency.format(Number(item.gross_paid || 0)), "metric--revenue"],
+        ["Refunds", currency.format(Number(item.total_refunds || 0)), "metric--refunds"],
+        ["Net revenue", currency.format(Number(item.net_revenue || 0)), "metric--net"]
+      ].forEach(([label, value, tone]) => {
+        const metric = document.createElement("div");
+        metric.className = "metric " + tone;
+        const labelNode = document.createElement("span");
+        labelNode.textContent = label;
+        const valueNode = document.createElement("strong");
+        valueNode.textContent = value;
+        metric.append(labelNode, valueNode);
+        metrics.append(metric);
+      });
+      card.append(heading, metrics);
+      kpis.append(card);
+    });
+  }
+
+  function renderReports(data) {
+    renderKpis(data.department_kpis);
+    renderRows("department-patients-body", data.department_patients, (item) => {
+      const row = document.createElement("tr");
+      addCell(row, item.patient_no, "cell-nowrap");
+      addCell(row, item.name);
+      addCell(row, item.department_name);
+      addCell(row, badge(item.current_status));
+      let latestAdmission = item.latest_admission_at;
+      if (latestAdmission) {
+        const parsed = new Date(latestAdmission);
+        latestAdmission = Number.isNaN(parsed.getTime())
+          ? latestAdmission
+          : dateTime.format(parsed);
+      }
+      addCell(row, latestAdmission, "cell-nowrap");
+      return row;
+    }, 5, "No patients found for this department.");
+
+    renderRows("appointments-body", data.appointments, (item) => {
+      const row = document.createElement("tr");
+      let when = item.scheduled_at;
+      if (when) {
+        const parsed = new Date(when);
+        when = Number.isNaN(parsed.getTime()) ? when : dateTime.format(parsed);
+      }
+      addCell(row, when, "cell-nowrap");
+      addCell(row, item.patient_name);
+      addCell(row, item.doctor_name);
+      addCell(row, item.department_name);
+      addCell(row, item.reason);
+      addCell(row, badge(item.status));
+      const payment = document.createElement("div");
+      payment.className = "payment-cell";
+      payment.append(badge(item.payment_status));
+      if (item.payment_amount != null) {
+        const amount = document.createElement("span");
+        amount.textContent = currency.format(Number(item.payment_amount));
+        payment.append(amount);
+      }
+      addCell(row, payment, "cell-nowrap");
+      return row;
+    }, 7, "No appointments found for this filter and date range.");
+
+    renderRows("unpaid-body", data.unpaid_appointments, (item) => {
+      const row = document.createElement("tr");
+      let when = item.scheduled_at;
+      if (when) {
+        const parsed = new Date(when);
+        when = Number.isNaN(parsed.getTime()) ? when : dateTime.format(parsed);
+      }
+      addCell(row, when, "cell-nowrap");
+      addCell(row, item.patient_name);
+      addCell(row, item.doctor_name);
+      addCell(row, item.department_name);
+      addCell(row, item.reason);
+      addCell(row, badge(item.status));
+      addCell(row, currency.format(Number(item.fee || 0)), "cell-nowrap");
+      return row;
+    }, 7, "No unpaid or pending appointments found.");
+
+    renderRows("medications-body", data.top_medications, (item) => {
+      const row = document.createElement("tr");
+      addCell(row, item.name);
+      addCell(row, item.line_count);
+      addCell(row, item.total_daily_doses);
+      addCell(row, item.distinct_patients);
+      return row;
+    }, 4, "No medications meet the report threshold for this department.");
+    rawJson.textContent = JSON.stringify(data, null, 2);
+  }
+
+  async function loadReports() {
+    const id = department.value.trim();
+    const url = "/api/reports/data" + (id ? "?department_id=" + encodeURIComponent(id) : "");
+    button.disabled = true;
+    setMessage("Loading report data…", "info");
+    try {
+      const response = await fetch(url);
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail || response.statusText);
+      renderReports(body);
+      setMessage("Reports loaded successfully.", "success");
+    } catch (error) {
+      setMessage("Could not load reports: " + error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  button.addEventListener("click", loadReports);
+  department.addEventListener("change", loadReports);
+})();
+</script>
+{% endblock %}

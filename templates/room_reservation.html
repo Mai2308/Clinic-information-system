@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="workflow-heading">
+  <div>
+    <span class="eyebrow">ROOM MANAGEMENT</span>
+    <h1>Room reservation</h1>
+    <p>Reserve a room for a time range. Overlaps and rooms under maintenance are rejected.</p>
+  </div>
+  <a class="text-link" href="/docs">Open API Docs <span aria-hidden="true">↗</span></a>
+</section>
+
+<form id="room-reservation-form" class="workflow-form" data-workflow="reservation" novalidate>
+  <section class="form-card">
+    <div class="form-section-heading">
+      <span class="form-section-icon">01</span>
+      <div><h2>Reservation details</h2><p>Choose a room and a non-overlapping time window.</p></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="reservation-room">Room <span class="required-mark">*</span></label>
+        <select id="reservation-room" name="room_id" required>
+          <option value="1">ED-01 · EXAM · Department 1</option>
+          <option value="2">IM-12 · CONSULT · Department 2</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="reservation-type">Room type needed <span class="field-hint">Optional</span></label>
+        <select id="reservation-type" name="room_type_needed">
+          <option value="">No type preference</option><option value="EXAM">EXAM</option><option value="CONSULT">CONSULT</option>
+        </select>
+      </div>
+      <div class="form-field form-field--full">
+        <label for="reservation-purpose">Purpose <span class="required-mark">*</span></label>
+        <input id="reservation-purpose" name="purpose" maxlength="500" required>
+      </div>
+      <div class="form-field">
+        <label for="reservation-start">Starts <span class="required-mark">*</span></label>
+        <input id="reservation-start" name="start_datetime" type="datetime-local" required>
+      </div>
+      <div class="form-field">
+        <label for="reservation-end">Ends <span class="required-mark">*</span></label>
+        <input id="reservation-end" name="end_datetime" type="datetime-local" required>
+      </div>
+      <div class="form-field">
+        <label for="reservation-doctor">Doctor ID <span class="field-hint">Optional</span></label>
+        <input id="reservation-doctor" name="doctor_id" type="number" min="1" inputmode="numeric">
+      </div>
+      <div class="form-field">
+        <label for="reservation-patient">Patient number <span class="field-hint">Optional</span></label>
+        <input id="reservation-patient" name="patient_no" type="number" min="1" inputmode="numeric">
+      </div>
+    </div>
+  </section>
+  <div class="form-actions">
+    <p class="form-required-note"><span class="required-mark">*</span> Required fields</p>
+    <button class="button button--primary" type="submit">Reserve room <span aria-hidden="true">→</span></button>
+  </div>
+  <div class="form-result" role="status" aria-live="polite" hidden></div>
+</form>
+{% endblock %}

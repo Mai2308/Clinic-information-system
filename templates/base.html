@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8fafc">
+  <title>{{ title }} · ED / Clinic</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
+  <script src="{{ url_for('static', path='/workflows.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Clinic information system home">
+        <span class="brand-mark" aria-hidden="true">+</span>
+        <span class="brand-copy">
+          <strong>Northstar Health</strong>
+          <span>ED &amp; Clinic Operations</span>
+        </span>
+      </a>
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a class="nav-link{% if request.url.path == '/' %} is-active{% endif %}"
+           href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Home</a>
+        <a class="nav-link{% if request.url.path == '/reports' %} is-active{% endif %}"
+           href="/reports" {% if request.url.path == '/reports' %}aria-current="page"{% endif %}>Reports</a>
+        <a class="nav-link{% if request.url.path == '/patients/new' %} is-active{% endif %}"
+           href="/patients/new" {% if request.url.path == '/patients/new' %}aria-current="page"{% endif %}>Patient intake</a>
+        <a class="nav-link{% if request.url.path == '/reservations' %} is-active{% endif %}"
+           href="/reservations" {% if request.url.path == '/reservations' %}aria-current="page"{% endif %}>Rooms</a>
+        <a class="nav-link{% if request.url.path == '/prescriptions/new' %} is-active{% endif %}"
+           href="/prescriptions/new" {% if request.url.path == '/prescriptions/new' %}aria-current="page"{% endif %}>Prescriptions</a>
+      </nav>
+      <a class="docs-link" href="/docs"><span aria-hidden="true">↗</span> API Docs</a>
+    </div>
+  </header>
+  <main id="main-content" class="main-shell">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Northstar Health · Clinic Information System</span>
+      <span>Course project demo</span>
+    </div>
+  </footer>
+</body>
+</html>
