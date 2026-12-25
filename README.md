@@ -61,6 +61,23 @@ python -m uvicorn app:app --reload
 
 Verify the interactive API at <http://127.0.0.1:8000/docs>, sign in at <http://127.0.0.1:8000/login>, and open reports at <http://127.0.0.1:8000/reports>. The login page lists synthetic seed accounts. Their shared demo-only password is `ClinicDemo2026!`. For an existing seeded database, execute only the `USER_ACCOUNT` insert/upsert block from the updated `seed.sql`; do not rerun the full seed script on populated tables.
 
+For an existing database created before `DOCTOR.user_id` and `ADMISSION.room_id` were added, apply the missing migrations once:
+
+```sql
+ALTER TABLE DOCTOR
+  ADD COLUMN user_id INT NULL UNIQUE,
+  ADD CONSTRAINT fk_doctor_user FOREIGN KEY (user_id)
+    REFERENCES USER_ACCOUNT(user_id) ON DELETE SET NULL;
+UPDATE DOCTOR SET user_id = (SELECT user_id FROM USER_ACCOUNT WHERE username = 'doctor.demo')
+WHERE ssn = 'DOC-1001';
+
+ALTER TABLE ADMISSION
+  ADD COLUMN room_id INT NULL,
+  ADD CONSTRAINT fk_admission_room FOREIGN KEY (room_id)
+    REFERENCES ROOM(room_id) ON DELETE SET NULL,
+  ADD INDEX ix_admission_room (room_id, status);
+```
+
 ## 4. Endpoints Summary
 
 | Method | Route | Purpose / parameters |
