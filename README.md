@@ -4,7 +4,7 @@
 
 This Python 3.11, FastAPI, and MySQL course project models two seeded clinical departments: Emergency Department (ED) and Internal Medicine. Its workflows cover patient intake and vitals, appointments, payments and refunds, admissions, prescriptions, room reservations, upload metadata, contact requests, and reports. The sample records are entirely synthetic; use fictional data for any records entered during the demo.
 
-Documents: [problem statement and use cases](PROBLEM_STATEMENT.md), [ERD](docs/ERD.png) ([source](docs/ERD.drawio)), [relational mapping](docs/Mapping.png) ([source](docs/Mapping.drawio)), [data dictionary](DATA_DICTIONARY.md), [reports](REPORTS.md), [test cases](Test_Cases.md), [user guide](USER_GUIDE.md), and [contributions](CONTRIBUTIONS.md).
+Documents: [problem statement and use cases](PROBLEM_STATEMENT.md), [ERD](docs/ERD.png) ([source](docs/ERD.drawio)), [relational mapping](docs/Mapping.png) ([source](docs/Mapping.drawio)), [data dictionary](DATA_DICTIONARY.md), [reports](REPORTS.md), [test cases](Test_Cases.md), [user guide](USER_GUIDE.md), [presentation](docs/Clinic_Presentation.pptx), and [contributions](CONTRIBUTIONS.md).
 
 ## 2. Architecture & Schema
 
