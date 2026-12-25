@@ -29,21 +29,24 @@
     <div>
       <span class="eyebrow">GET STARTED</span>
       <h2 id="quick-actions-heading">Quick actions</h2>
-      <p>Jump into a workflow or open its interactive API form.</p>
+      <p>Jump into a workflow. Sign in with a role that can use it.</p>
     </div>
     <span class="section-note"><span class="status-dot"></span> All departments</span>
   </div>
   <div class="action-grid">
+    {% if not current_user or current_user.role in ['ADMIN', 'STAFF'] %}
     <a class="action-card" href="/patients/new">
       <span class="action-icon action-icon--teal" aria-hidden="true">＋</span>
       <span class="action-card-copy"><strong>Patient intake</strong><small>Register a patient and record initial vitals</small></span>
       <span class="action-arrow" aria-hidden="true">↗</span>
     </a>
-    <a class="action-card" href="/docs#/default/booking_api_appointments_post">
+    <a class="action-card" href="/appointments">
       <span class="action-icon action-icon--blue" aria-hidden="true">◷</span>
-      <span class="action-card-copy"><strong>Doctor scheduling</strong><small>Book a visit and check availability</small></span>
+      <span class="action-card-copy"><strong>Appointments</strong><small>Book visits, record payments and cancel</small></span>
       <span class="action-arrow" aria-hidden="true">↗</span>
     </a>
+    {% endif %}
+    {% if not current_user or current_user.role in ['ADMIN', 'DOCTOR'] %}
     <a class="action-card" href="/reservations">
       <span class="action-icon action-icon--amber" aria-hidden="true">▦</span>
       <span class="action-card-copy"><strong>Reserve a room</strong><small>Coordinate rooms for care teams</small></span>
@@ -54,6 +57,7 @@
       <span class="action-card-copy"><strong>Create prescription</strong><small>Manage medication orders and instructions</small></span>
       <span class="action-arrow" aria-hidden="true">↗</span>
     </a>
+    {% endif %}
   </div>
 </section>
 

@@ -22,6 +22,15 @@ if (
 _serializer = URLSafeTimedSerializer(SESSION_SECRET_KEY, salt="clinic-session-v1")
 
 
+def hash_password(password):
+    """Return a new salted hash in the format that verify_password reads."""
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS
+    )
+    return f"pbkdf2_sha256${PASSWORD_ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
 def verify_password(password, encoded_hash):
     """Verify a password stored as pbkdf2_sha256$iterations$salt_hex$digest_hex."""
     try:

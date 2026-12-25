@@ -413,6 +413,7 @@ tbody tr:hover { background: #f8fbfb; }
 .auth-card .alert { margin: 0; }
 .auth-card .workflow-form { gap: 14px; }
 .auth-card .button { width: 100%; justify-content: center; }
+.auth-switch { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
 .demo-credentials { background: #f0fdfa; }
 .demo-credentials h2 { margin: 5px 0 12px; color: var(--ink); font-size: 17px; }
 .demo-credentials p { color: var(--text); font-size: 11px; }
@@ -429,6 +430,7 @@ tbody tr:hover { background: #f8fbfb; }
 .text-link:hover { color: var(--teal); }
 .patient-booking-card { margin-top: 22px; }
 .portal-actions { display: flex; min-width: 120px; flex-wrap: wrap; gap: 6px; }
+.portal-actions select { min-height: 32px; padding: 4px 8px; font-size: 10px; }
 .portal-action-button { min-height: 32px; padding: 6px 9px; font-size: 10px; }
 .workflow-form { display: grid; gap: 14px; }
 .form-card { padding: 22px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow-sm); }
@@ -439,6 +441,7 @@ tbody tr:hover { background: #f8fbfb; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .form-grid--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .form-field { display: grid; min-width: 0; align-content: start; gap: 6px; }
+.form-field[hidden] { display: none; }
 .form-field--full { grid-column: 1 / -1; }
 .form-field label { color: #334155; font-size: 11px; font-weight: 650; }
 .form-field input, .form-field select, .form-field textarea { width: 100%; font-size: 12px; }

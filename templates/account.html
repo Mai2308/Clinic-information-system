@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="workflow-heading">
+  <div>
+    <span class="eyebrow">ADMINISTRATION</span>
+    <h1>Create user account</h1>
+    <p>Add a login for a doctor, staff member, administrator or existing patient.</p>
+  </div>
+</section>
+
+<form id="account-form" class="workflow-form" novalidate>
+  <section class="form-card">
+    <div class="form-section-heading">
+      <span class="form-section-icon" aria-hidden="true">01</span>
+      <div><h2>Account details</h2><p>Doctor and patient accounts must be linked to their record.</p></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="acc-name">Full name <span class="required-mark">*</span></label>
+        <input id="acc-name" name="full_name" maxlength="150" autocomplete="name" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-email">Email <span class="required-mark">*</span></label>
+        <input id="acc-email" name="email" type="email" maxlength="255" autocomplete="email" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-user">Username <span class="required-mark">*</span> <span class="field-hint">Letters, numbers, dot, dash</span></label>
+        <input id="acc-user" name="username" minlength="3" maxlength="80" pattern="[A-Za-z0-9._\-]+" autocomplete="username" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-pass">Password <span class="required-mark">*</span> <span class="field-hint">At least 8 characters</span></label>
+        <input id="acc-pass" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-role">Role <span class="required-mark">*</span></label>
+        <select id="acc-role" name="role" required><option value="STAFF">Staff</option><option value="DOCTOR">Doctor</option><option value="PATIENT">Patient</option><option value="ADMIN">Administrator</option></select>
+      </div>
+      <div class="form-field" id="doctor-record" hidden>
+        <label for="acc-doctor">Doctor record <span class="required-mark">*</span></label>
+        <select id="acc-doctor" name="doctor_record"><option value="">Select…</option>{% for d in options.doctors %}<option value="{{ d.doctor_id }}">{{ d.name }}</option>{% endfor %}</select>
+      </div>
+      <div class="form-field" id="patient-record" hidden>
+        <label for="acc-patient">Patient record <span class="required-mark">*</span></label>
+        <select id="acc-patient" name="patient_record"><option value="">Select…</option>{% for p in options.patients %}<option value="{{ p.patient_no }}">{{ p.patient_no }} · {{ p.name }}</option>{% endfor %}</select>
+      </div>
+    </div>
+  </section>
+  <div class="form-actions">
+    <p class="form-required-note"><span class="required-mark">*</span> Required fields</p>
+    <button class="button button--primary" type="submit">Create account <span aria-hidden="true">→</span></button>
+  </div>
+  <p class="form-result" role="status" aria-live="polite" hidden></p>
+</form>
+<script src="{{ url_for('static', path='/clinic_pages.js') }}" defer></script>
+{% endblock %}

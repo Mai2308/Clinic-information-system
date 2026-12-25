@@ -75,7 +75,7 @@
 <section class="section-block report-section" aria-labelledby="unpaid-heading">
   <div class="section-heading section-heading--compact">
     <div><span class="eyebrow">FOLLOW-UP</span><h2 id="unpaid-heading">Unpaid appointments</h2></div>
-    <span class="section-note">Pending, failed, or unpaid · non-cancelled</span>
+    <span class="section-note">No paid payment · non-cancelled</span>
   </div>
   <div class="table-card">
     <div class="table-wrap">
@@ -100,6 +100,36 @@
       <table>
         <thead><tr><th>Medication</th><th>Prescription lines</th><th>Daily doses</th><th>Patients</th></tr></thead>
         <tbody id="medications-body"><tr><td colspan="4" class="empty-cell">Load reports to view medication trends.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section-block report-section" aria-labelledby="activity-body-heading">
+  <div class="section-heading section-heading--compact">
+    <div><span class="eyebrow">CARE TEAM</span><h2 id="activity-body-heading">Doctor activity</h2></div>
+    <span class="section-note">Patients treated and weekly hours</span>
+  </div>
+  <div class="table-card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Doctor</th><th>Department</th><th>Patients</th><th>Hours per week</th></tr></thead>
+        <tbody id="activity-body"><tr><td colspan="4" class="empty-cell">Load reports to view this report.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section-block report-section" aria-labelledby="rooms-body-heading">
+  <div class="section-heading section-heading--compact">
+    <div><span class="eyebrow">CAPACITY</span><h2 id="rooms-body-heading">Room allocation and admissions</h2></div>
+    <span class="section-note">Reserved means reserved right now</span>
+  </div>
+  <div class="table-card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Department</th><th>Rooms</th><th>Beds</th><th>Available</th><th>Reserved</th><th>Maintenance</th><th>Admitted</th><th>In a room</th><th>No room</th><th>Discharged</th><th>Transferred</th></tr></thead>
+        <tbody id="rooms-body"><tr><td colspan="11" class="empty-cell">Load reports to view this report.</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -282,6 +312,19 @@
       addCell(row, item.distinct_patients);
       return row;
     }, 4, "No medications meet the report threshold for this department.");
+    const fieldRow = (fields) => (item) => {
+      const row = document.createElement("tr");
+      fields.forEach((field) => addCell(row, item[field]));
+      return row;
+    };
+    renderRows("activity-body", data.doctor_patient_activity, fieldRow([
+      "doctor_name", "department_name", "patient_count", "total_hours_per_week"
+    ]), 4, "No doctor activity found for this department.");
+    renderRows("rooms-body", data.room_allocation, fieldRow([
+      "department_name", "total_rooms", "total_beds", "available_rooms", "reserved_rooms",
+      "maintenance_rooms", "admitted_count", "admitted_in_rooms", "unassigned_admitted",
+      "discharged_count", "transferred_count"
+    ]), 11, "No rooms found for this department.");
     rawJson.textContent = JSON.stringify(data, null, 2);
   }
 
