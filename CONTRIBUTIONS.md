@@ -1,17 +1,13 @@
-# Individual Contribution Statement
+# Team Roles
 
 Course: CSCI305 Database Systems
 
-Each member writes their own row: what they did, and the files they worked on. Write only work you did yourself and can explain.
+Each member is responsible for presenting and explaining one part of the project in the discussion.
 
-| Member | What I did | Files |
+| Member | Responsible for | What it covers |
 |---|---|---|
-| Loaay Ahmed Mohammed | [write here] | [files] |
-| Hanin Elhefnawy | [write here] | [files] |
-| Youssef Mohamed Elsheikh | [write here] | [files] |
-| Mai Amr | [write here] | [files] |
-| Malak Ali | [write here] | [files] |
-
-## Tools and help used
-
-[TEAM: list the tools you used, including any AI tools and what you used them for, as the course rules require.]
+| Loaay Ahmed Mohammed | ERD | Entities, relationships and cardinalities |
+| Malak Ali | Relational mapping | 20 tables, primary keys and foreign keys |
+| Youssef Mohamed Elsheikh | SQL and reports | Queries, transactions and the seven reports |
+| Mai Amr | Application | Web pages, sign-in, roles and the live demo |
+| Hanin Elhefnawy | Testing and documentation | Test cases, README and user guide |
