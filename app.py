@@ -18,6 +18,7 @@ from auth import (
     SESSION_COOKIE,
     SESSION_MAX_AGE,
     create_session_token,
+    hash_password,
     read_session_token,
     verify_password,
 )
@@ -126,7 +127,7 @@ class AppointmentInput(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
     doctor_id: int
     patient_no: int
-    hours_per_week: Decimal = Field(default=0, ge=0)
+    hours_per_week: Optional[Decimal] = Field(default=None, ge=0)
 
 
 class PatientAppointmentInput(BaseModel):
@@ -144,7 +145,7 @@ class PatientCancellationInput(BaseModel):
 
 
 class PaymentInput(BaseModel):
-    method: str = Field(min_length=1, max_length=30)
+    method: str = Field(pattern="^(CASH|CARD|INSURANCE)$")
     status: str = Field(default="PAID", pattern="^(PENDING|PAID|FAILED)$")
     amount: Decimal = Field(gt=0)
     appointment_id: int
@@ -196,9 +197,26 @@ class ContactInput(BaseModel):
     phone: Optional[str] = Field(default=None, max_length=32)
     subject: str = Field(min_length=1, max_length=200)
     message: str = Field(min_length=1)
-    handled_by: Optional[int] = None
-    handled_by_user_id: Optional[int] = None
-    submitted_at: Optional[datetime] = None
+
+
+class AccountInput(BaseModel):
+    full_name: str = Field(min_length=1, max_length=150)
+    username: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9._-]+$")
+    email: str = Field(max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+
+
+class RegistrationInput(AccountInput):
+    ssn: str = Field(min_length=1, max_length=32)
+    birth_date: date
+    sex: str = Field(pattern="^(F|M|X)$")
+    phone: Optional[str] = Field(default=None, max_length=32)
+    department_id: int
+
+
+class StaffAccountInput(AccountInput):
+    role: str = Field(pattern="^(ADMIN|DOCTOR|STAFF|PATIENT)$")
+    record_id: Optional[int] = None
 
 
 @app.exception_handler(mysql.connector.Error)
@@ -215,6 +233,8 @@ async def mysql_error_handler(request: Request, exc: mysql.connector.Error):
 def execute_operation(operation, *args):
     try:
         return operation(*args)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except TimeoutError as exc:
@@ -290,6 +310,61 @@ async def login(request: Request):
         path="/",
     )
     return response
+
+
+@app.get("/register", response_class=HTMLResponse)
+def register_page(request: Request):
+    return template_response(
+        request, "register.html", "Create account", departments=queries.departments()
+    )
+
+
+@app.post("/api/register", status_code=201)
+def register(data: RegistrationInput):
+    return execute_operation(
+        queries.register_patient, data, hash_password(data.password)
+    )
+
+
+@app.get("/accounts/new", response_class=HTMLResponse)
+def account_page(request: Request):
+    access = html_access(request, "ADMIN")
+    if access:
+        return access
+    return template_response(
+        request, "account.html", "Create user account", options=queries.account_options()
+    )
+
+
+@app.post("/api/accounts", status_code=201)
+def create_account(data: StaffAccountInput, user=Depends(require_roles("ADMIN"))):
+    return execute_operation(
+        queries.create_account, data, hash_password(data.password)
+    )
+
+
+@app.get("/appointments", response_class=HTMLResponse)
+def appointments_page(request: Request):
+    access = html_access(request, "ADMIN", "STAFF", "DOCTOR")
+    if access:
+        return access
+    return template_response(request, "appointments.html", "Appointments")
+
+
+@app.get("/api/appointments")
+def appointment_desk(user=Depends(require_roles("ADMIN", "STAFF", "DOCTOR"))):
+    return jsonable_encoder(queries.appointment_desk())
+
+
+@app.get("/contact", response_class=HTMLResponse)
+def contact_page(request: Request):
+    user = request.state.current_user
+    messages = (
+        queries.contact_requests()
+        if user and user["role"] in ("ADMIN", "STAFF")
+        else None
+    )
+    return template_response(request, "contact.html", "Contact us", messages=messages)
 
 
 @app.get("/logout")
@@ -400,12 +475,12 @@ def cancellation(
 
 @app.post("/api/prescriptions", status_code=201)
 def prescription(data: PrescriptionInput, user=Depends(require_roles("ADMIN", "DOCTOR"))):
-    return execute_operation(queries.create_prescription, data)
+    return execute_operation(queries.create_prescription, data, user)
 
 
 @app.post("/api/room-reservations", status_code=201)
 def room_reservation(data: ReservationInput, user=Depends(require_roles("ADMIN", "DOCTOR"))):
-    return execute_operation(queries.reserve_room, data)
+    return execute_operation(queries.reserve_room, data, user)
 
 
 @app.post("/api/uploads", status_code=201)

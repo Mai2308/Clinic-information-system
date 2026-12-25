@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="workflow-heading">
+  <div>
+    <span class="eyebrow">GET IN TOUCH</span>
+    <h1>Contact us</h1>
+    <p>Send a question to the clinic. You do not need an account.</p>
+  </div>
+</section>
+
+<form id="contact-form" class="workflow-form" novalidate>
+  <section class="form-card">
+    <div class="form-section-heading">
+      <span class="form-section-icon" aria-hidden="true">01</span>
+      <div><h2>Your message</h2><p>The clinic staff will read it.</p></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="con-name">Full name <span class="required-mark">*</span></label>
+        <input id="con-name" name="full_name" maxlength="150" autocomplete="name" required>
+      </div>
+      <div class="form-field">
+        <label for="con-email">Email <span class="required-mark">*</span></label>
+        <input id="con-email" name="email" type="email" maxlength="255" autocomplete="email" required>
+      </div>
+      <div class="form-field">
+        <label for="con-phone">Phone <span class="field-hint">Optional</span></label>
+        <input id="con-phone" name="phone" type="tel" maxlength="32">
+      </div>
+      <div class="form-field">
+        <label for="con-subject">Subject <span class="required-mark">*</span></label>
+        <input id="con-subject" name="subject" maxlength="200" required>
+      </div>
+      <div class="form-field form-field--full">
+        <label for="con-message">Message <span class="required-mark">*</span></label>
+        <textarea id="con-message" name="message" required></textarea>
+      </div>
+    </div>
+  </section>
+  <div class="form-actions">
+    <p class="form-required-note"><span class="required-mark">*</span> Required fields</p>
+    <button class="button button--primary" type="submit">Send message <span aria-hidden="true">→</span></button>
+  </div>
+  <p class="form-result" role="status" aria-live="polite" hidden></p>
+</form>
+{% if messages is not none %}
+<section class="section-block report-section" aria-labelledby="messages-heading">
+  <div class="section-heading section-heading--compact">
+    <div><span class="eyebrow">STAFF ONLY</span><h2 id="messages-heading">Received messages</h2></div>
+    <span class="section-note">Latest 100</span>
+  </div>
+  <div class="table-card"><div class="table-wrap">
+    <table>
+      <thead><tr><th>Received</th><th>Name</th><th>Email</th><th>Phone</th><th>Subject</th><th>Message</th></tr></thead>
+      <tbody>
+        {% for m in messages %}
+        <tr><td class="cell-nowrap">{{ m.submitted_at.strftime('%b %d, %Y %H:%M') }}</td><td>{{ m.full_name }}</td><td>{{ m.email }}</td><td>{{ m.phone or '—' }}</td><td>{{ m.subject }}</td><td>{{ m.message }}</td></tr>
+        {% else %}
+        <tr><td colspan="6" class="empty-cell">No messages yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</section>
+{% endif %}
+<script src="{{ url_for('static', path='/clinic_pages.js') }}" defer></script>
+{% endblock %}

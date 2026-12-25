@@ -4,6 +4,8 @@
 
 This Python 3.11, FastAPI, and MySQL course project models two seeded clinical departments: Emergency Department (ED) and Internal Medicine. Its workflows cover patient intake and vitals, appointments, payments and refunds, admissions, prescriptions, room reservations, upload metadata, contact requests, and reports. The sample records are entirely synthetic; use fictional data for any records entered during the demo.
 
+Documents: [problem statement and use cases](PROBLEM_STATEMENT.md), [ERD](docs/ERD.png) ([source](docs/ERD.drawio)), [relational mapping](docs/Mapping.png) ([source](docs/Mapping.drawio)), [data dictionary](DATA_DICTIONARY.md), [reports](REPORTS.md), [test cases](Test_Cases.md), [user guide](USER_GUIDE.md), and [contributions](CONTRIBUTIONS.md).
+
 ## 2. Architecture & Schema
 
 The application uses FastAPI, Jinja2, vanilla JavaScript, and parameterized `%s` SQL through `mysql-connector-python`; it has no ORM. `schema.sql` defines 20 InnoDB tables using `utf8mb4`, with primary, foreign, unique, and check constraints. `seed.sql` supplies synthetic demo data.
@@ -51,7 +53,7 @@ MYSQL_DATABASE=clinic_information
 SESSION_SECRET_KEY=replace-with-a-random-secret-before-deployment
 ```
 
-The session cookie is signed, HTTP-only, `SameSite=Lax`, and expires after eight hours. If `SESSION_SECRET_KEY` is unset or still the example placeholder, the server generates a random key at startup; sessions will be invalidated on restart. Set it to a private random value for stable sessions and before use beyond a local synthetic demo. `/docs`, `/api/health`, `/`, and contact-request submission stay public; protected API routes require the login cookie.
+The session cookie is signed, HTTP-only, `SameSite=Lax`, and expires after eight hours. If `SESSION_SECRET_KEY` is unset or still the example placeholder, the server generates a random key at startup; sessions will be invalidated on restart. Set it to a private random value for stable sessions and before use beyond a local synthetic demo. `/docs`, `/api/health`, `/`, patient registration, and the contact form stay public; protected API routes require the login cookie.
 
 Start the server:
 
@@ -61,6 +63,17 @@ python -m uvicorn app:app --reload
 
 Verify the interactive API at <http://127.0.0.1:8000/docs>, sign in at <http://127.0.0.1:8000/login>, and open reports at <http://127.0.0.1:8000/reports>. The login page lists synthetic seed accounts. Their shared demo-only password is `ClinicDemo2026!`. For an existing seeded database, execute only the `USER_ACCOUNT` insert/upsert block from the updated `seed.sql`; do not rerun the full seed script on populated tables.
 
+If your database was created before `DOCTOR.user_id` was added, run this once so that doctors can write prescriptions and reserve rooms:
+
+```sql
+ALTER TABLE DOCTOR
+  ADD COLUMN user_id INT NULL UNIQUE,
+  ADD CONSTRAINT fk_doctor_user FOREIGN KEY (user_id)
+    REFERENCES USER_ACCOUNT(user_id) ON DELETE SET NULL;
+UPDATE DOCTOR SET user_id = (SELECT user_id FROM USER_ACCOUNT WHERE username = 'doctor.demo')
+WHERE ssn = 'DOC-1001';
+```
+
 ## 4. Endpoints Summary
 
 | Method | Route | Purpose / parameters |
@@ -69,6 +82,13 @@ Verify the interactive API at <http://127.0.0.1:8000/docs>, sign in at <http://1
 | GET | `/login` | Login page; lists synthetic demo credentials |
 | POST | `/login` | Authenticate with `USER_ACCOUNT.username` or email and password |
 | GET | `/logout` | Clear the signed session cookie |
+| GET | `/register` | Patient sign-up page; public |
+| POST | `/api/register` | Create a `PATIENT` account with a new patient record in one transaction; public |
+| GET | `/accounts/new` | Page to create an account for any role; admin |
+| POST | `/api/accounts` | Create an account; doctor and patient accounts link to an existing record; admin |
+| GET | `/appointments` | Book, record payments and cancel; doctors can only book; staff/admin/doctor |
+| GET | `/api/appointments` | Latest 200 appointments with the doctor and patient lists; staff/admin/doctor |
+| GET | `/contact` | Contact form; staff/admin also see the received messages; public |
 | GET | `/patients/new` | Patient intake page; staff/admin |
 | GET | `/reservations` | Room reservation page; doctor/admin |
 | GET | `/prescriptions/new` | Prescription page; doctor/admin |
@@ -82,7 +102,7 @@ Verify the interactive API at <http://127.0.0.1:8000/docs>, sign in at <http://1
 | POST | `/api/patient/appointments` | Book for the linked patient at the fixed $75 synthetic demo fee; patient |
 | POST | `/api/patient/appointments/{appointment_id}/cancel` | Cancel own appointment without automatic refund; patient |
 | POST | `/api/patient/appointments/{appointment_id}/refund-request` | Request a pending refund for a cancelled appointment with a paid payment; patient |
-| POST | `/api/appointments/{appointment_id}/payments` | Record a payment; staff/admin |
+| POST | `/api/appointments/{appointment_id}/payments` | Record a payment equal to the fee, once per appointment; staff/admin |
 | POST | `/api/appointments/{appointment_id}/cancel` | Cancel appointment and create refunds for paid payments; staff/admin |
 | POST | `/api/prescriptions` | Create prescription and item rows atomically; doctor/admin |
 | POST | `/api/room-reservations` | Reserve a room for a time range; doctor/admin |

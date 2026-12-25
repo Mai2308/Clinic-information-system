@@ -1,5 +1,6 @@
 """Parameterized application operations and reporting queries."""
 
+from datetime import date, datetime
 from decimal import Decimal
 
 from db import fetch_all, fetch_one, transaction
@@ -15,7 +16,109 @@ def user_for_login(identifier):
     )
 
 
+def _require_not_past(value, label):
+    # Compare by minute: the browser's date-time fields do not send seconds.
+    now = datetime.now(value.tzinfo).replace(second=0, microsecond=0)
+    if value < now:
+        raise ValueError(f"{label} cannot be in the past.")
+
+
+def _acting_doctor_id(cursor, doctor_id, user):
+    """Return the doctor to record; a signed-in doctor may only act as themselves."""
+    if user["role"] != "DOCTOR":
+        return doctor_id
+    cursor.execute(
+        "SELECT doctor_id FROM DOCTOR WHERE user_id = %s", (user["user_id"],)
+    )
+    own = cursor.fetchone()
+    if own is None:
+        raise PermissionError("No doctor record is linked to this account.")
+    if doctor_id is not None and doctor_id != own["doctor_id"]:
+        raise PermissionError(
+            f"Doctors can only act as themselves. Your doctor ID is {own['doctor_id']}."
+        )
+    return own["doctor_id"]
+
+
+def _require_birth_date(value):
+    if value > date.today():
+        raise ValueError("Birth date cannot be in the future.")
+
+
+def _insert_account(cursor, data, password_hash, role):
+    cursor.execute(
+        "SELECT user_id FROM USER_ACCOUNT WHERE username IN (%s, %s) OR email IN (%s, %s) LIMIT 1",
+        (data.username, data.email, data.username, data.email),
+    )
+    if cursor.fetchone():
+        raise ValueError("This username or email is already used.")
+    cursor.execute(
+        """INSERT INTO USER_ACCOUNT (username, password_hash, email, role, full_name)
+           VALUES (%s, %s, %s, %s, %s)""",
+        (data.username, password_hash, data.email, role, data.full_name),
+    )
+    return cursor.lastrowid
+
+
+def departments():
+    return fetch_all("SELECT department_id, name FROM DEPARTMENT ORDER BY name")
+
+
+def register_patient(data, password_hash):
+    """Public sign-up: always creates a PATIENT account with a new patient record."""
+    _require_birth_date(data.birth_date)
+    with transaction() as cursor:
+        cursor.execute("SELECT patient_no FROM PATIENT WHERE ssn = %s", (data.ssn,))
+        if cursor.fetchone():
+            # Do not link by SSN alone: anyone who knows it could open the record.
+            raise ValueError(
+                "A patient record with this SSN already exists. Ask the clinic to create your account."
+            )
+        user_id = _insert_account(cursor, data, password_hash, "PATIENT")
+        cursor.execute(
+            """INSERT INTO PATIENT (ssn, name, birth_date, sex, phone, department_id, user_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+            (
+                data.ssn, data.full_name, data.birth_date, data.sex, data.phone,
+                data.department_id, user_id,
+            ),
+        )
+        return {"user_id": user_id, "patient_no": cursor.lastrowid}
+
+
+def account_options():
+    """Doctor and patient records that do not have a login account yet."""
+    return {
+        "doctors": fetch_all(
+            "SELECT doctor_id, name FROM DOCTOR WHERE user_id IS NULL ORDER BY name"
+        ),
+        "patients": fetch_all(
+            "SELECT patient_no, name FROM PATIENT WHERE user_id IS NULL ORDER BY name"
+        ),
+    }
+
+
+def create_account(data, password_hash):
+    """Admin sign-up for any role; doctor and patient accounts link to an existing record."""
+    with transaction() as cursor:
+        user_id = _insert_account(cursor, data, password_hash, data.role)
+        if data.role in ("DOCTOR", "PATIENT"):
+            table, key = (
+                ("DOCTOR", "doctor_id") if data.role == "DOCTOR" else ("PATIENT", "patient_no")
+            )
+            if data.record_id is None:
+                raise ValueError(f"Choose the {data.role.lower()} record for this account.")
+            cursor.execute(
+                f"UPDATE {table} SET user_id = %s WHERE {key} = %s AND user_id IS NULL",
+                (user_id, data.record_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("This record does not exist or already has an account.")
+        return {"user_id": user_id}
+
+
 def create_patient(data):
+    _require_birth_date(data.birth_date)
     with transaction() as cursor:
         cursor.execute(
             """INSERT INTO PATIENT
@@ -76,6 +179,7 @@ def _insert_appointment(
     patient_user_id=None,
     preserve_treatment_hours=False,
 ):
+    _require_not_past(scheduled_at, "Appointment time")
     cursor.execute(
         "SELECT doctor_id FROM DOCTOR WHERE doctor_id = %s FOR UPDATE",
         (doctor_id,),
@@ -107,6 +211,16 @@ def _insert_appointment(
     )
     if cursor.fetchone():
         raise TimeoutError("Doctor already has an appointment in this 30-minute slot.")
+    cursor.execute(
+        """SELECT appointment_id FROM APPOINTMENT
+           WHERE patient_no = %s AND status <> 'CANCELLED'
+             AND scheduled_at < DATE_ADD(%s, INTERVAL 30 MINUTE)
+             AND scheduled_at > DATE_SUB(%s, INTERVAL 30 MINUTE)
+           LIMIT 1 FOR UPDATE""",
+        (patient_no, scheduled_at, scheduled_at),
+    )
+    if cursor.fetchone():
+        raise TimeoutError("Patient already has an appointment in this 30-minute slot.")
     cursor.execute(
         """INSERT INTO APPOINTMENT (scheduled_at, fee, reason, status, doctor_id, patient_no)
            VALUES (%s, %s, %s, 'PENDING', %s, %s)""",
@@ -140,6 +254,7 @@ def book_appointment(data):
             data.fee,
             data.reason,
             data.hours_per_week,
+            preserve_treatment_hours=data.hours_per_week is None,
         )
         return {"appointment_id": appointment_id}
 
@@ -234,11 +349,56 @@ def patient_portal(user_id):
     }
 
 
+def appointment_desk():
+    return {
+        "doctors": fetch_all("SELECT doctor_id, name, specialty FROM DOCTOR ORDER BY name"),
+        "patients": fetch_all("SELECT patient_no, name FROM PATIENT ORDER BY name"),
+        "appointments": fetch_all(
+            """SELECT a.appointment_id, a.scheduled_at, a.fee, a.reason, a.status,
+                      p.name AS patient_name, d.name AS doctor_name,
+                      EXISTS (SELECT 1 FROM PAYMENT pay
+                              WHERE pay.appointment_id = a.appointment_id
+                                AND pay.status = 'PAID') AS is_paid,
+                      (SELECT SUM(r.amount) FROM REFUND r
+                       JOIN CANCELLATION c ON c.cancellation_id = r.cancellation_id
+                       WHERE c.appointment_id = a.appointment_id) AS refund_total
+               FROM APPOINTMENT a
+               JOIN PATIENT p ON p.patient_no = a.patient_no
+               JOIN DOCTOR d ON d.doctor_id = a.doctor_id
+               ORDER BY a.scheduled_at DESC, a.appointment_id DESC
+               LIMIT 200"""
+        ),
+    }
+
+
 def record_payment(data):
     with transaction() as cursor:
-        cursor.execute("SELECT appointment_id FROM APPOINTMENT WHERE appointment_id = %s", (data.appointment_id,))
-        if cursor.fetchone() is None:
+        cursor.execute(
+            "SELECT status, fee FROM APPOINTMENT WHERE appointment_id = %s FOR UPDATE",
+            (data.appointment_id,),
+        )
+        appointment = cursor.fetchone()
+        if appointment is None:
             raise LookupError("Appointment not found.")
+        if appointment["status"] == "CANCELLED":
+            raise ValueError("A cancelled appointment cannot be paid.")
+        if data.amount != appointment["fee"]:
+            raise ValueError(f"Payment amount must equal the appointment fee ({appointment['fee']}).")
+        cursor.execute(
+            "SELECT payment_id, status FROM PAYMENT WHERE appointment_id = %s FOR UPDATE",
+            (data.appointment_id,),
+        )
+        payments = cursor.fetchall()
+        if any(payment["status"] == "PAID" for payment in payments):
+            raise ValueError("This appointment is already paid.")
+        pending = next((p for p in payments if p["status"] == "PENDING"), None)
+        if pending:
+            # Complete the waiting payment instead of adding a second row for it.
+            cursor.execute(
+                "UPDATE PAYMENT SET method = %s, status = %s, amount = %s WHERE payment_id = %s",
+                (data.method, data.status, data.amount, pending["payment_id"]),
+            )
+            return {"payment_id": pending["payment_id"]}
         cursor.execute(
             "INSERT INTO PAYMENT (method, status, amount, appointment_id) VALUES (%s, %s, %s, %s)",
             (data.method, data.status, data.amount, data.appointment_id),
@@ -355,12 +515,13 @@ def request_patient_refund(appointment_id, user_id):
         return {"refund_ids": refund_ids, "status": "PENDING"}
 
 
-def create_prescription(data):
+def create_prescription(data, user):
     with transaction() as cursor:
+        doctor_id = _acting_doctor_id(cursor, data.doctor_id, user)
         cursor.execute(
             """INSERT INTO PRESCRIPTION (prescription_date, notes, doctor_id, patient_no)
                VALUES (COALESCE(%s, CURRENT_DATE), %s, %s, %s)""",
-            (data.prescription_date, data.notes, data.doctor_id, data.patient_no),
+            (data.prescription_date, data.notes, doctor_id, data.patient_no),
         )
         prescription_id = cursor.lastrowid
         for line_no, item in enumerate(data.items, start=1):
@@ -377,8 +538,10 @@ def create_prescription(data):
         return {"prescription_id": prescription_id, "item_count": len(data.items)}
 
 
-def reserve_room(data):
+def reserve_room(data, user):
     with transaction() as cursor:
+        doctor_id = _acting_doctor_id(cursor, data.doctor_id, user)
+        _require_not_past(data.start_datetime, "Reservation start")
         if data.end_datetime <= data.start_datetime:
             raise ValueError("end_datetime must be later than start_datetime.")
         cursor.execute(
@@ -407,7 +570,7 @@ def reserve_room(data):
                VALUES (%s, %s, %s, %s, %s, %s, %s)""",
             (
                 data.start_datetime, data.end_datetime, data.purpose,
-                data.room_type_needed, data.room_id, data.doctor_id, data.patient_no,
+                data.room_type_needed, data.room_id, doctor_id, data.patient_no,
             ),
         )
         reservation_id = cursor.lastrowid
@@ -434,14 +597,20 @@ def create_contact_request(data):
     with transaction() as cursor:
         cursor.execute(
             """INSERT INTO CONTACT_REQUEST
-               (full_name, email, phone, subject, message, submitted_at, handled_by, handled_by_user_id)
-               VALUES (%s, %s, %s, %s, %s, COALESCE(%s, CURRENT_TIMESTAMP), %s, %s)""",
-            (
-                data.full_name, data.email, data.phone, data.subject, data.message,
-                data.submitted_at, data.handled_by, data.handled_by_user_id,
-            ),
+               (full_name, email, phone, subject, message)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (data.full_name, data.email, data.phone, data.subject, data.message),
         )
         return {"request_id": cursor.lastrowid}
+
+
+def contact_requests():
+    return fetch_all(
+        """SELECT request_id, full_name, email, phone, subject, message, submitted_at
+           FROM CONTACT_REQUEST
+           ORDER BY submitted_at DESC, request_id DESC
+           LIMIT 100"""
+    )
 
 
 # Appointment lists cover [DATE_SUB(CURDATE(), INTERVAL 30 DAY),
@@ -479,9 +648,8 @@ def unpaid_appointment_report(department_id=None):
            WHERE a.scheduled_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
              AND a.scheduled_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)
              AND a.status <> 'CANCELLED'
-             AND (a.status IN ('PENDING', 'FAILED')
-                  OR NOT EXISTS (SELECT 1 FROM PAYMENT pmt
-                                 WHERE pmt.appointment_id = a.appointment_id AND pmt.status = 'PAID'))
+             AND NOT EXISTS (SELECT 1 FROM PAYMENT pmt
+                             WHERE pmt.appointment_id = a.appointment_id AND pmt.status = 'PAID')
              AND (%s IS NULL OR dept.department_id = %s)
            ORDER BY a.scheduled_at DESC""",
         (department_id, department_id),

@@ -43,9 +43,12 @@ CREATE TABLE DOCTOR (
     contract_hours DECIMAL(6,2) NOT NULL DEFAULT 0,
     department_id INT NOT NULL,
     work_start_date DATE NOT NULL,
+    user_id INT NULL UNIQUE,
     CONSTRAINT chk_doctor_contract_hours CHECK (contract_hours >= 0),
     CONSTRAINT fk_doctor_department FOREIGN KEY (department_id)
-        REFERENCES DEPARTMENT(department_id)
+        REFERENCES DEPARTMENT(department_id),
+    CONSTRAINT fk_doctor_user FOREIGN KEY (user_id)
+        REFERENCES USER_ACCOUNT(user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 ALTER TABLE DEPARTMENT

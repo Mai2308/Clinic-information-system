@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="workflow-heading">
+  <div>
+    <span class="eyebrow">NEW PATIENT</span>
+    <h1>Create your account</h1>
+    <p>Sign up to book appointments and see your prescriptions. Use fictional details only.</p>
+  </div>
+</section>
+
+<form id="register-form" class="workflow-form" novalidate>
+  <section class="form-card">
+    <div class="form-section-heading">
+      <span class="form-section-icon" aria-hidden="true">01</span>
+      <div><h2>Account and patient details</h2><p>Your account opens the patient portal.</p></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="acc-name">Full name <span class="required-mark">*</span></label>
+        <input id="acc-name" name="full_name" maxlength="150" autocomplete="name" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-email">Email <span class="required-mark">*</span></label>
+        <input id="acc-email" name="email" type="email" maxlength="255" autocomplete="email" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-user">Username <span class="required-mark">*</span> <span class="field-hint">Letters, numbers, dot, dash</span></label>
+        <input id="acc-user" name="username" minlength="3" maxlength="80" pattern="[A-Za-z0-9._\-]+" autocomplete="username" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-pass">Password <span class="required-mark">*</span> <span class="field-hint">At least 8 characters</span></label>
+        <input id="acc-pass" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-pass2">Repeat password <span class="required-mark">*</span></label>
+        <input id="acc-pass2" name="password_confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-ssn">SSN / patient identifier <span class="required-mark">*</span></label>
+        <input id="acc-ssn" name="ssn" maxlength="32" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-birth">Birth date <span class="required-mark">*</span></label>
+        <input id="acc-birth" name="birth_date" type="date" required>
+      </div>
+      <div class="form-field">
+        <label for="acc-sex">Sex <span class="required-mark">*</span></label>
+        <select id="acc-sex" name="sex" required><option value="">Select…</option><option>F</option><option>M</option><option>X</option></select>
+      </div>
+      <div class="form-field">
+        <label for="acc-phone">Phone <span class="field-hint">Optional</span></label>
+        <input id="acc-phone" name="phone" type="tel" maxlength="32">
+      </div>
+      <div class="form-field">
+        <label for="acc-dept">Department <span class="required-mark">*</span></label>
+        <select id="acc-dept" name="department_id" required><option value="">Select…</option>{% for d in departments %}<option value="{{ d.department_id }}">{{ d.name }}</option>{% endfor %}</select>
+      </div>
+    </div>
+  </section>
+  <div class="form-actions">
+    <p class="form-required-note"><span class="required-mark">*</span> Required fields</p>
+    <button class="button button--primary" type="submit">Create account <span aria-hidden="true">→</span></button>
+  </div>
+  <p class="form-result" role="status" aria-live="polite" hidden></p>
+</form>
+<p class="auth-switch">Already have an account? <a class="text-link" href="/login">Sign in</a></p>
+<script src="{{ url_for('static', path='/clinic_pages.js') }}" defer></script>
+{% endblock %}

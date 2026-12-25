@@ -16,10 +16,10 @@ INSERT INTO USER_ACCOUNT (user_id, username, password_hash, email, role, full_na
 ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash);
 
 INSERT INTO DOCTOR
-    (doctor_id, ssn, name, birth_date, sex, phone, specialty, degree, license_no, contract_hours, department_id, work_start_date)
+    (doctor_id, ssn, name, birth_date, sex, phone, specialty, degree, license_no, contract_hours, department_id, work_start_date, user_id)
 VALUES
-    (1, 'DOC-1001', 'Dr. Maya Chen', '1980-04-12', 'F', '555-0101', 'Emergency Medicine', 'MD', 'LIC-ED-001', 40, 1, '2015-06-01'),
-    (2, 'DOC-2001', 'Dr. Omar Patel', '1977-09-23', 'M', '555-0201', 'Internal Medicine', 'MD', 'LIC-IM-001', 36, 2, '2012-03-15');
+    (1, 'DOC-1001', 'Dr. Maya Chen', '1980-04-12', 'F', '555-0101', 'Emergency Medicine', 'MD', 'LIC-ED-001', 40, 1, '2015-06-01', 4),
+    (2, 'DOC-2001', 'Dr. Omar Patel', '1977-09-23', 'M', '555-0201', 'Internal Medicine', 'MD', 'LIC-IM-001', 36, 2, '2012-03-15', NULL);
 
 UPDATE DEPARTMENT SET chair_doctor_id = 1 WHERE department_id = 1;
 UPDATE DEPARTMENT SET chair_doctor_id = 2 WHERE department_id = 2;

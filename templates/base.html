@@ -25,6 +25,8 @@
         {% if current_user and current_user.role in ['ADMIN', 'STAFF', 'DOCTOR'] %}
         <a class="nav-link{% if request.url.path == '/reports' %} is-active{% endif %}"
            href="/reports" {% if request.url.path == '/reports' %}aria-current="page"{% endif %}>Reports</a>
+        <a class="nav-link{% if request.url.path == '/appointments' %} is-active{% endif %}"
+           href="/appointments" {% if request.url.path == '/appointments' %}aria-current="page"{% endif %}>Appointments</a>
         {% endif %}
         {% if current_user and current_user.role in ['ADMIN', 'STAFF'] %}
         <a class="nav-link{% if request.url.path == '/patients/new' %} is-active{% endif %}"
@@ -40,6 +42,12 @@
         <a class="nav-link{% if request.url.path == '/prescriptions/new' %} is-active{% endif %}"
            href="/prescriptions/new" {% if request.url.path == '/prescriptions/new' %}aria-current="page"{% endif %}>Prescriptions</a>
         {% endif %}
+        {% if current_user and current_user.role == 'ADMIN' %}
+        <a class="nav-link{% if request.url.path == '/accounts/new' %} is-active{% endif %}"
+           href="/accounts/new" {% if request.url.path == '/accounts/new' %}aria-current="page"{% endif %}>Accounts</a>
+        {% endif %}
+        <a class="nav-link{% if request.url.path == '/contact' %} is-active{% endif %}"
+           href="/contact" {% if request.url.path == '/contact' %}aria-current="page"{% endif %}>Contact</a>
       </nav>
       <a class="docs-link" href="/docs"><span aria-hidden="true">↗</span> API Docs</a>
       {% if current_user %}

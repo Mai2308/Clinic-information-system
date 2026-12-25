@@ -50,6 +50,7 @@ Types, nullability, and constraints below are taken from `schema.sql`. Primary-k
 | `contract_hours` | `DECIMAL(6,2)` | NOT NULL | DEFAULT `0`; CHECK `>= 0` | Contract hours. |
 | `department_id` | `INT` | NOT NULL | FK → `DEPARTMENT.department_id` | Doctor's department. |
 | `work_start_date` | `DATE` | NOT NULL | — | Work start date. |
+| `user_id` | `INT` | NULL | UNIQUE; FK → `USER_ACCOUNT.user_id`, `ON DELETE SET NULL` | Login account of the doctor; `NULL` when the doctor has no account. |
 
 ### `STAFF`
 
@@ -170,7 +171,7 @@ Types, nullability, and constraints below are taken from `schema.sql`. Primary-k
 | Column | Type | Nullability | Key / Constraint | Description |
 |---|---|---|---|---|
 | `payment_id` | `INT AUTO_INCREMENT` | NOT NULL | PK | Payment identifier. |
-| `method` | `VARCHAR(30)` | NOT NULL | — | Payment method; allowed values are not constrained by the schema. |
+| `method` | `VARCHAR(30)` | NOT NULL | — | Payment method. The application accepts `CASH`, `CARD` or `INSURANCE`; the schema does not constrain it. |
 | `status` | `VARCHAR(30)` | NOT NULL | CHECK: `PENDING`, `PAID`, `FAILED`, or `REFUNDED`; INDEX `ix_payment_appointment_status` with `appointment_id` | Payment status. |
 | `amount` | `DECIMAL(10,2)` | NOT NULL | CHECK `> 0` | Payment amount. |
 | `appointment_id` | `INT` | NOT NULL | FK → `APPOINTMENT.appointment_id`; INDEX `ix_payment_appointment_status` with `status` | Payment appointment. |
@@ -253,4 +254,4 @@ Types, nullability, and constraints below are taken from `schema.sql`. Primary-k
 
 The schema separates departments, people/accounts, clinical events, billing, and medication records into related InnoDB tables using `utf8mb4`. `TREATS` is a doctor–patient junction table; `DEPARTMENT_LOCATION` has a department-scoped composite key; and `PRESCRIPTION_ITEM` is a prescription-line table with a composite `(prescription_id, line_no)` key. Foreign keys and unique keys prevent orphaned references and duplicate identifiers; checks enforce the listed status domains, positive/nonnegative amounts or counts, and date/temperature rules.
 
-Some business rules are implemented in `queries.py` rather than declared as database constraints: room-row locking, room maintenance/type validation and reservation overlap checks; doctor appointment-overlap checks; and atomic prescription writes. The schema has no reservation-overlap constraint or appointment-duration column; the 30-minute appointment interval is an application rule. The application also limits prescription frequency to 24 per day, while the database check only requires a positive value. The schema does not specify allowed `sex`, payment-method, or file-type values; confirm the meaning of fields before imposing additional domains. It does not require a payment to equal its appointment fee, a refund's cancellation to reference the same appointment as its payment, an appointment's status to agree with its cancellation row, or the doctor's department to match the patient's department. It also does not define a relationship between the two contact-handler columns. Those rules are not inferred here.
+Some business rules are implemented in `queries.py` rather than declared as database constraints: room-row locking, room maintenance/type validation and reservation overlap checks; doctor and patient appointment-overlap checks; rejecting appointments and reservations in the past; accepting one paid payment per appointment, equal to its fee, and none for a cancelled appointment; letting a signed-in doctor act only as their own `DOCTOR` row; and atomic prescription writes. The schema has no reservation-overlap constraint or appointment-duration column; the 30-minute appointment interval is an application rule. The application also limits prescription frequency to 24 per day, while the database check only requires a positive value. The schema does not specify allowed `sex`, payment-method, or file-type values; confirm the meaning of fields before imposing additional domains. It does not require a payment to equal its appointment fee, a refund's cancellation to reference the same appointment as its payment, an appointment's status to agree with its cancellation row, or the doctor's department to match the patient's department. It also does not define a relationship between the two contact-handler columns. Those rules are not inferred here.
