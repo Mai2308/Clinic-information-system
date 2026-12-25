@@ -12,6 +12,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from mysql.connector import errorcode
 from pydantic import BaseModel, Field
 
 from auth import (
@@ -219,6 +220,12 @@ class StaffAccountInput(AccountInput):
     record_id: Optional[int] = None
 
 
+def database_error_detail(exc):
+    if exc.errno in (errorcode.ER_BAD_FIELD_ERROR, errorcode.ER_NO_SUCH_TABLE):
+        return f"The database is out of date ({exc.msg}). Run upgrade.sql once; see the README."
+    return f"Database operation failed: {exc.msg}"
+
+
 @app.exception_handler(mysql.connector.Error)
 async def mysql_error_handler(request: Request, exc: mysql.connector.Error):
     if isinstance(exc, mysql.connector.IntegrityError):
@@ -226,7 +233,7 @@ async def mysql_error_handler(request: Request, exc: mysql.connector.Error):
         detail = f"Database constraint failed: {exc.msg}"
     else:
         status = 503
-        detail = f"Database operation failed: {exc.msg}"
+        detail = database_error_detail(exc)
     return JSONResponse(status_code=status, content={"detail": detail})
 
 
@@ -409,7 +416,7 @@ def intake(data: PatientInput, user=Depends(require_roles("ADMIN", "STAFF"))):
 
 
 @app.post("/api/appointments", status_code=201)
-def booking(data: AppointmentInput, user=Depends(require_roles("ADMIN", "STAFF", "DOCTOR"))):
+def booking(data: AppointmentInput, user=Depends(require_roles("ADMIN", "STAFF"))):
     return execute_operation(queries.book_appointment, data)
 
 
@@ -541,4 +548,4 @@ def reports_data(
             "room_allocation": queries.room_allocation(department_id),
         })
     except mysql.connector.Error as exc:
-        raise HTTPException(status_code=503, detail=f"Database operation failed: {exc.msg}") from exc
+        raise HTTPException(status_code=503, detail=database_error_detail(exc)) from exc

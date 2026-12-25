@@ -25,7 +25,7 @@ This project stores the records in one relational database and gives each user a
 | Visitor | Opens the home page, creates a patient account and sends a contact message |
 | Patient | Books and cancels own appointments, requests refunds, views own prescriptions |
 | Staff | Registers patients, books appointments, records payments and cancellations, views reports |
-| Doctor | Writes prescriptions, reserves rooms, books appointments, views reports |
+| Doctor | Writes prescriptions, reserves rooms, views appointments and reports |
 | Admin | Does everything staff and doctors do, for any doctor, and creates user accounts |
 
 ## 4. Assumptions
@@ -45,7 +45,7 @@ This project stores the records in one relational database and gives each user a
 |---|---|---|---|---|
 | UC-01 | Sign in | All users | Enter username and password; the system opens the pages for that role | Wrong details: sign-in is refused |
 | UC-02 | Register a patient | Staff | Enter details and vitals; add an admission if needed; save | Repeated SSN: nothing is saved |
-| UC-03 | Book an appointment | Patient, staff, doctor | Choose doctor, time and reason; save as PENDING | Past time, or doctor or patient is busy: refused |
+| UC-03 | Book an appointment | Patient, staff | Choose doctor, time and reason; save as PENDING | Past time, or doctor or patient is busy: refused |
 | UC-04 | Record a payment | Staff | Choose the appointment; enter the method and amount | Wrong amount, already paid or cancelled: refused |
 | UC-05 | Cancel and refund | Patient, staff | Cancel the appointment. Staff cancellation refunds paid payments; a patient requests the refund | Another patient's appointment: not found |
 | UC-06 | Write a prescription | Doctor | Choose the patient; add one or more medicines; save together | Medicine does not exist: the whole prescription is rolled back |

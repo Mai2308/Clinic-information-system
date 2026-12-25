@@ -41,7 +41,7 @@
     </a>
     <a class="action-card" href="/appointments">
       <span class="action-icon action-icon--blue" aria-hidden="true">◷</span>
-      <span class="action-card-copy"><strong>Appointments</strong><small>Book visits, record payments and cancel</small></span>
+      <span class="action-card-copy"><strong>Appointments</strong><small>{% if current_user and current_user.role == "DOCTOR" %}See the scheduled visits{% else %}Book visits, record payments and cancel{% endif %}</small></span>
       <span class="action-arrow" aria-hidden="true">↗</span>
     </a>
     <a class="action-card" href="/reservations">

@@ -180,8 +180,10 @@
 
   async function loadDesk() {
     const data = await request("/api/appointments");
-    fillSelect("desk-patient", data.patients, "patient_no", (row) => `${row.patient_no} · ${row.name}`);
-    fillSelect("desk-doctor", data.doctors, "doctor_id", (row) => `${row.name} · ${row.specialty}`);
+    if (canManage) {
+      fillSelect("desk-patient", data.patients, "patient_no", (row) => `${row.patient_no} · ${row.name}`);
+      fillSelect("desk-doctor", data.doctors, "doctor_id", (row) => `${row.name} · ${row.specialty}`);
+    }
     if (data.appointments.length) {
       deskBody.replaceChildren(...data.appointments.map(renderAppointment));
     } else {

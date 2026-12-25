@@ -4,10 +4,11 @@
   <div>
     <span class="eyebrow">SCHEDULING</span>
     <h1>Appointments</h1>
-    <p>Book visits for patients{% if current_user.role != "DOCTOR" %}, record payments and cancel{% endif %}.</p>
+    <p>{% if current_user.role != "DOCTOR" %}Book visits for patients, record payments and cancel.{% else %}See the scheduled visits.{% endif %}</p>
   </div>
 </section>
 
+{% if current_user.role != "DOCTOR" %}
 <form id="desk-form" class="workflow-form" novalidate>
   <section class="form-card">
     <div class="form-section-heading">
@@ -47,6 +48,7 @@
   </div>
   <p class="form-result" role="status" aria-live="polite" hidden></p>
 </form>
+{% endif %}
 
 <section class="section-block report-section" aria-labelledby="desk-heading">
   <div class="section-heading section-heading--compact">

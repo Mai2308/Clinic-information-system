@@ -63,16 +63,13 @@ python -m uvicorn app:app --reload
 
 Verify the interactive API at <http://127.0.0.1:8000/docs>, sign in at <http://127.0.0.1:8000/login>, and open reports at <http://127.0.0.1:8000/reports>. The login page lists synthetic seed accounts. Their shared demo-only password is `ClinicDemo2026!`. For an existing seeded database, execute only the `USER_ACCOUNT` insert/upsert block from the updated `seed.sql`; do not rerun the full seed script on populated tables.
 
-If your database was created before `DOCTOR.user_id` was added, run this once so that doctors can write prescriptions and reserve rooms:
+**If pages show error 503 "The database is out of date"**, your database was created from an older `schema.sql`. Run this once; it adds the missing columns and keeps your data:
 
-```sql
-ALTER TABLE DOCTOR
-  ADD COLUMN user_id INT NULL UNIQUE,
-  ADD CONSTRAINT fk_doctor_user FOREIGN KEY (user_id)
-    REFERENCES USER_ACCOUNT(user_id) ON DELETE SET NULL;
-UPDATE DOCTOR SET user_id = (SELECT user_id FROM USER_ACCOUNT WHERE username = 'doctor.demo')
-WHERE ssn = 'DOC-1001';
+```powershell
+Get-Content .\upgrade.sql | mysql -u root -p
 ```
+
+In MySQL Workbench or phpMyAdmin, open `upgrade.sql` and run it instead.
 
 ## 4. Endpoints Summary
 
@@ -86,7 +83,7 @@ WHERE ssn = 'DOC-1001';
 | POST | `/api/register` | Create a `PATIENT` account with a new patient record in one transaction; public |
 | GET | `/accounts/new` | Page to create an account for any role; admin |
 | POST | `/api/accounts` | Create an account; doctor and patient accounts link to an existing record; admin |
-| GET | `/appointments` | Book, record payments and cancel; doctors can only book; staff/admin/doctor |
+| GET | `/appointments` | Book, record payments and cancel; doctors can only view; staff/admin/doctor |
 | GET | `/api/appointments` | Latest 200 appointments with the doctor and patient lists; staff/admin/doctor |
 | GET | `/contact` | Contact form; staff/admin also see the received messages; public |
 | GET | `/patients/new` | Patient intake page; staff/admin |
@@ -97,7 +94,7 @@ WHERE ssn = 'DOC-1001';
 | GET | `/static/{path}` | Local static assets, including the dashboard stylesheet |
 | GET | `/api/health` | Application health response |
 | POST | `/api/patients` | Create patient, initial vitals, and optional admission; staff/admin |
-| POST | `/api/appointments` | Book appointment and upsert doctor/patient treatment; doctor/staff/admin |
+| POST | `/api/appointments` | Book appointment and upsert doctor/patient treatment; staff/admin |
 | GET | `/api/patient/portal` | Own patient profile, appointments, doctors, and prescription items; patient |
 | POST | `/api/patient/appointments` | Book for the linked patient at the fixed $75 synthetic demo fee; patient |
 | POST | `/api/patient/appointments/{appointment_id}/cancel` | Cancel own appointment without automatic refund; patient |

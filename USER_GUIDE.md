@@ -67,7 +67,7 @@ Open **Appointments**.
 
 ## 4. Doctor
 
-Doctors can also book appointments from the **Appointments** page.
+The **Appointments** page shows doctors the scheduled visits. Patients and staff do the booking.
 
 ### Write a prescription
 
