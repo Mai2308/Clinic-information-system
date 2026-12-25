@@ -352,14 +352,14 @@ def create_account(data: StaffAccountInput, user=Depends(require_roles("ADMIN"))
 
 @app.get("/appointments", response_class=HTMLResponse)
 def appointments_page(request: Request):
-    access = html_access(request, "ADMIN", "STAFF", "DOCTOR")
+    access = html_access(request, "ADMIN", "STAFF")
     if access:
         return access
     return template_response(request, "appointments.html", "Appointments")
 
 
 @app.get("/api/appointments")
-def appointment_desk(user=Depends(require_roles("ADMIN", "STAFF", "DOCTOR"))):
+def appointment_desk(user=Depends(require_roles("ADMIN", "STAFF"))):
     return jsonable_encoder(queries.appointment_desk())
 
 

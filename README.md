@@ -83,8 +83,8 @@ In MySQL Workbench or phpMyAdmin, open `upgrade.sql` and run it instead.
 | POST | `/api/register` | Create a `PATIENT` account with a new patient record in one transaction; public |
 | GET | `/accounts/new` | Page to create an account for any role; admin |
 | POST | `/api/accounts` | Create an account; doctor and patient accounts link to an existing record; admin |
-| GET | `/appointments` | Book, record payments and cancel; doctors can only view; staff/admin/doctor |
-| GET | `/api/appointments` | Latest 200 appointments with the doctor and patient lists; staff/admin/doctor |
+| GET | `/appointments` | Book, record payments and cancel; staff/admin |
+| GET | `/api/appointments` | Latest 200 appointments with the doctor and patient lists; staff/admin |
 | GET | `/contact` | Contact form; staff/admin also see the received messages; public |
 | GET | `/patients/new` | Patient intake page; staff/admin |
 | GET | `/reservations` | Room reservation page; doctor/admin |

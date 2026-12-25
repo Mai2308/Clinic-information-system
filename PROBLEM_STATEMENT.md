@@ -25,7 +25,7 @@ This project stores the records in one relational database and gives each user a
 | Visitor | Opens the home page, creates a patient account and sends a contact message |
 | Patient | Books and cancels own appointments, requests refunds, views own prescriptions |
 | Staff | Registers patients, books appointments, records payments and cancellations, views reports |
-| Doctor | Writes prescriptions, reserves rooms, views appointments and reports |
+| Doctor | Writes prescriptions, reserves rooms, views reports |
 | Admin | Does everything staff and doctors do, for any doctor, and creates user accounts |
 
 ## 4. Assumptions

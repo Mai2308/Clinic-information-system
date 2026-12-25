@@ -34,6 +34,7 @@
     <span class="section-note"><span class="status-dot"></span> All departments</span>
   </div>
   <div class="action-grid">
+    {% if not current_user or current_user.role in ['ADMIN', 'STAFF'] %}
     <a class="action-card" href="/patients/new">
       <span class="action-icon action-icon--teal" aria-hidden="true">＋</span>
       <span class="action-card-copy"><strong>Patient intake</strong><small>Register a patient and record initial vitals</small></span>
@@ -41,9 +42,11 @@
     </a>
     <a class="action-card" href="/appointments">
       <span class="action-icon action-icon--blue" aria-hidden="true">◷</span>
-      <span class="action-card-copy"><strong>Appointments</strong><small>{% if current_user and current_user.role == "DOCTOR" %}See the scheduled visits{% else %}Book visits, record payments and cancel{% endif %}</small></span>
+      <span class="action-card-copy"><strong>Appointments</strong><small>Book visits, record payments and cancel</small></span>
       <span class="action-arrow" aria-hidden="true">↗</span>
     </a>
+    {% endif %}
+    {% if not current_user or current_user.role in ['ADMIN', 'DOCTOR'] %}
     <a class="action-card" href="/reservations">
       <span class="action-icon action-icon--amber" aria-hidden="true">▦</span>
       <span class="action-card-copy"><strong>Reserve a room</strong><small>Coordinate rooms for care teams</small></span>
@@ -54,6 +57,7 @@
       <span class="action-card-copy"><strong>Create prescription</strong><small>Manage medication orders and instructions</small></span>
       <span class="action-arrow" aria-hidden="true">↗</span>
     </a>
+    {% endif %}
   </div>
 </section>
 

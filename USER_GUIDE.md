@@ -13,7 +13,7 @@ To leave, select **Sign out**. You are signed out automatically after 8 hours.
 | Role | Demo account | Pages |
 |---|---|---|
 | Patient | `patient.demo` | Patient portal |
-| Doctor | `doctor.demo` | Reports, Appointments, Rooms, Prescriptions |
+| Doctor | `doctor.demo` | Reports, Rooms, Prescriptions |
 | Staff | `staff.demo` | Reports, Appointments, Patient intake |
 | Admin | `admin.demo` | Reports, Appointments, Patient intake, Rooms, Prescriptions, Accounts |
 
@@ -67,7 +67,7 @@ Open **Appointments**.
 
 ## 4. Doctor
 
-The **Appointments** page shows doctors the scheduled visits. Patients and staff do the booking.
+Doctors do not book appointments: patients and staff do. The visits are listed in **Reports**.
 
 ### Write a prescription
 

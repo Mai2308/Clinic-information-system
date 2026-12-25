@@ -89,7 +89,6 @@
   const deskBody = document.getElementById("desk-body");
   if (!deskBody) return;
   const deskMessage = document.getElementById("desk-message");
-  const canManage = deskBody.dataset.canManage === "yes";
   const tones = { PENDING: "amber", CONFIRMED: "blue", COMPLETED: "green", CANCELLED: "red", FAILED: "red", PAID: "green", UNPAID: "slate" };
 
   function badge(text) {
@@ -151,39 +150,35 @@
     payment.append(badge(item.is_paid ? "PAID" : "UNPAID"), fee);
     addCell(row, payment);
     addCell(row, item.refund_total == null ? "—" : currency.format(Number(item.refund_total)));
-    if (canManage) {
-      const actions = document.createElement("div");
-      actions.className = "portal-actions";
-      if (item.status !== "CANCELLED") {
-        if (!item.is_paid && Number(item.fee) > 0) {
-          const method = document.createElement("select");
-          method.setAttribute("aria-label", `Payment method for appointment ${id}`);
-          method.append(...["CASH", "CARD", "INSURANCE"].map((name) => new Option(name)));
-          actions.append(method, actionButton("Record payment", async () => {
-            await request(`/api/appointments/${id}/payments`, { method: method.value, amount: item.fee, appointment_id: id });
-            return `Payment of ${currency.format(Number(item.fee))} recorded for appointment ${id}.`;
-          }));
-        }
-        actions.append(actionButton("Cancel", async () => {
-          const reason = window.prompt(`Reason for cancelling appointment ${id}`);
-          if (!reason || !reason.trim()) return "";
-          const body = await request(`/api/appointments/${id}/cancel`, { reason: reason.trim() });
-          return `Appointment ${id} cancelled. Refunds recorded: ${body.refund_ids.length}.`;
+    const actions = document.createElement("div");
+    actions.className = "portal-actions";
+    if (item.status !== "CANCELLED") {
+      if (!item.is_paid && Number(item.fee) > 0) {
+        const method = document.createElement("select");
+        method.setAttribute("aria-label", `Payment method for appointment ${id}`);
+        method.append(...["CASH", "CARD", "INSURANCE"].map((name) => new Option(name)));
+        actions.append(method, actionButton("Record payment", async () => {
+          await request(`/api/appointments/${id}/payments`, { method: method.value, amount: item.fee, appointment_id: id });
+          return `Payment of ${currency.format(Number(item.fee))} recorded for appointment ${id}.`;
         }));
-      } else {
-        actions.append("—");
       }
-      addCell(row, actions);
+      actions.append(actionButton("Cancel", async () => {
+        const reason = window.prompt(`Reason for cancelling appointment ${id}`);
+        if (!reason || !reason.trim()) return "";
+        const body = await request(`/api/appointments/${id}/cancel`, { reason: reason.trim() });
+        return `Appointment ${id} cancelled. Refunds recorded: ${body.refund_ids.length}.`;
+      }));
+    } else {
+      actions.append("—");
     }
+    addCell(row, actions);
     return row;
   }
 
   async function loadDesk() {
     const data = await request("/api/appointments");
-    if (canManage) {
-      fillSelect("desk-patient", data.patients, "patient_no", (row) => `${row.patient_no} · ${row.name}`);
-      fillSelect("desk-doctor", data.doctors, "doctor_id", (row) => `${row.name} · ${row.specialty}`);
-    }
+    fillSelect("desk-patient", data.patients, "patient_no", (row) => `${row.patient_no} · ${row.name}`);
+    fillSelect("desk-doctor", data.doctors, "doctor_id", (row) => `${row.name} · ${row.specialty}`);
     if (data.appointments.length) {
       deskBody.replaceChildren(...data.appointments.map(renderAppointment));
     } else {

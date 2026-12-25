@@ -25,10 +25,10 @@
         {% if current_user and current_user.role in ['ADMIN', 'STAFF', 'DOCTOR'] %}
         <a class="nav-link{% if request.url.path == '/reports' %} is-active{% endif %}"
            href="/reports" {% if request.url.path == '/reports' %}aria-current="page"{% endif %}>Reports</a>
-        <a class="nav-link{% if request.url.path == '/appointments' %} is-active{% endif %}"
-           href="/appointments" {% if request.url.path == '/appointments' %}aria-current="page"{% endif %}>Appointments</a>
         {% endif %}
         {% if current_user and current_user.role in ['ADMIN', 'STAFF'] %}
+        <a class="nav-link{% if request.url.path == '/appointments' %} is-active{% endif %}"
+           href="/appointments" {% if request.url.path == '/appointments' %}aria-current="page"{% endif %}>Appointments</a>
         <a class="nav-link{% if request.url.path == '/patients/new' %} is-active{% endif %}"
            href="/patients/new" {% if request.url.path == '/patients/new' %}aria-current="page"{% endif %}>Patient intake</a>
         {% endif %}
