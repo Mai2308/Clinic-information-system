@@ -25,7 +25,7 @@
         <mxCell id="lbl_2" parent="1" style="text;html=1;align=left;verticalAlign=bottom;fontSize=13;fontColor=#111111;spacingLeft=2;" value="&lt;b&gt;DEPARTMENT_LOCATION&lt;/b&gt;" vertex="1">
           <mxGeometry height="22" width="280" x="60" y="176" as="geometry"/>
         </mxCell>
-        <mxCell id="t2_c0" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f8fc;strokeColor=#111111;strokeWidth=1.4;fontSize=11;fontColor=#111111;align=center;verticalAlign=middle;" value="department_id*" vertex="1">
+        <mxCell id="t2_c0" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f8fc;strokeColor=#111111;strokeWidth=1.4;fontSize=11;fontColor=#111111;align=center;verticalAlign=middle;" value="&lt;u&gt;department_id&lt;/u&gt;*" vertex="1">
           <mxGeometry height="34" width="108" x="60" y="200" as="geometry"/>
         </mxCell>
         <mxCell id="t2_c1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#111111;strokeWidth=1.4;fontSize=11;fontColor=#111111;align=center;verticalAlign=middle;" value="&lt;u&gt;code&lt;/u&gt;" vertex="1">
