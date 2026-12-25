@@ -14,7 +14,7 @@ This project stores the records in one relational database and gives each user a
 
 **Included:** patient records and vitals, doctors and departments, doctor-patient treatment, appointments, simulated payments, cancellations and refunds, admissions, prescriptions, room reservations, sign-up and role-based sign-in, a contact form, and seven reports.
 
-**Departments:** the sample data contains the Emergency Department and Internal Medicine. The selected department is **[TEAM: write the department and why you chose it]**.
+**Departments:** the sample data contains the Emergency Department and Internal Medicine. The selected department is the **Emergency Department**, because it uses most parts of the database: rooms, admissions, prescriptions and payments. Internal Medicine is included to show that the design supports more than one department.
 
 **Not included:** real payments, storing uploaded files (only their details are saved), and pages for editing or deleting saved records.
 
